@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\BookstorePOS.Domain\BookstorePOS.Domain.csproj" />
+    <ProjectReference Include="..\BookstorePOS.Application\BookstorePOS.Application.csproj" />
+    <ProjectReference Include="..\BookstorePOS.Infrastructure\BookstorePOS.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>

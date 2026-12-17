@@ -1,0 +1,22 @@
+# BOARD.md — Bảng theo dõi Spec & Task (BookstorePOS)
+
+> Chỉ Master cập nhật bảng này. Trạng thái hợp lệ: `backlog` | `ready` | `in_progress` | `in_review` | `changes_requested` | `done` | `blocked`.
+
+## 1. Danh sách Tính năng (Features)
+| Feature | Ưu tiên | Mô tả ngắn | Spec | Mốc báo cáo | Trạng thái |
+|---|---|---|---|---|---|
+| `FEAT-00` | Pha 0 | Smoke Test khung .NET 8 + CI GitHub Actions | [FEAT-00.md](specs/FEAT-00.md) | Report 4 (CI) | `in_progress` |
+| `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | *(Chưa tạo)* | Report 2, 3 | `backlog` |
+| `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | *(Chưa tạo)* | Report 2, 3 | `backlog` |
+| `FEAT-03` | Must | Bán hàng tại quầy POS (giỏ hàng, tồn kho transaction, hóa đơn) | *(Chưa tạo)* | Report 2, 3 | `backlog` |
+| `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | *(Chưa tạo)* | Report 3 | `backlog` |
+| `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy (Gemini API + fallback nội bộ) | *(Chưa tạo)* | Report 4 | `backlog` |
+| `FEAT-06` | Should | Quản lý Khách hàng thành viên & tích điểm | *(Chưa tạo)* | Report 3 | `backlog` |
+| `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy | *(Chưa tạo)* | Report 3, 4 | `backlog` |
+| `FEAT-08` | Could | Xuất hóa đơn/báo cáo PDF/CSV & đổi trả nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
+| `FEAT-09` | Could | Phím tắt thu ngân & bộ lọc nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
+
+## 2. Danh sách Task đang hoạt động
+| Task | Feature | Track | Assignee | Depends On | Branch | Status | Review Round | PR |
+|---|---|---|---|---|---|---|---|---|
+| [T-000](tasks/T-000.md) | `FEAT-00` | `fast` | `dev` | `-` | `feat/FEAT-00-smoke-test` | `ready` | `0` | `-` |
