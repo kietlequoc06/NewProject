@@ -20,7 +20,7 @@
 |---|---|---|---|
 | System Overview | `docs/report/report2-design.md#system-overview` | `empty` | Tuần 2 |
 | UML Diagrams (Use Case, Class, Sequence) | `docs/report/report2-design.md#uml-diagrams` | `empty` | Tuần 2 (`FEAT-01..03`) |
-| Database Design (ERD, Schema, Tables) | `docs/report/report2-design.md#database-design` | `empty` | Tuần 2 (EF Core Entities) |
+| Database Design (ERD, Schema, Tables) | `docs/report/report2-design.md#database-design` | `empty` | `T-002` (`StaffAccounts`) + Tuần 2 |
 | User Interface (UI) Mockups | `docs/report/report2-design.md#user-interface-ui-mockups` | `empty` | Tuần 2 |
 | CI/CD Planning | `docs/report/report2-design.md#cicd-planning` | `empty` | `T-000` + Tuần 2 |
 | Team Contributions | `docs/report/report2-design.md#team-contributions` | `empty` | Tuần 2 |
@@ -41,8 +41,8 @@
 | Mục trong Template `.docx` | File Markdown nguồn | Trạng thái | Nguồn/Task cập nhật |
 |---|---|---|---|
 | AI Feature Integration | `docs/report/report4-ai-cicd.md#ai-feature-integration` | `empty` | `FEAT-05`, `FEAT-07` |
-| CI/CD Pipeline Setup | `docs/report/report4-ai-cicd.md#cicd-pipeline-setup` | `draft` | `T-000`, Tuần 4 |
+| CI/CD Pipeline Setup | `docs/report/report4-ai-cicd.md#cicd-pipeline-setup` | `draft` | `T-000` (PR #1 xong), Tuần 4 |
 | Deployment Workflow | `docs/report/report4-ai-cicd.md#deployment-workflow` | `empty` | Tuần 4 (`dotnet publish`) |
 | Collaboration and Automation | `docs/report/report4-ai-cicd.md#collaboration-and-automation` | `empty` | PR + CI + Branch Protection |
 | Lessons Learned | `docs/report/report4-ai-cicd.md#lessons-learned` | `empty` | Cuối Tuần 4 |
-| Appendix (Test Logs, Pipeline YAML) | `docs/report/report4-ai-cicd.md#appendix` | `empty` | `T-000` + Final tests |
+| Appendix (Test Logs, Pipeline YAML) | `docs/report/report4-ai-cicd.md#appendix` | `draft` | `T-000` (PR #1 xong) + Final tests |

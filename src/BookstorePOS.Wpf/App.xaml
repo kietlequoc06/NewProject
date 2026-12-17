@@ -1,9 +1,14 @@
 ﻿<Application x:Class="BookstorePOS.Wpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:BookstorePOS.Wpf"
-             StartupUri="MainWindow.xaml">
+             xmlns:converters="clr-namespace:BookstorePOS.Wpf.Converters"
+             ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-         
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <converters:InverseBooleanConverter x:Key="InverseBool" />
+        <converters:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVis" />
+        <converters:RoleToDisplayNameConverter x:Key="RoleDisplay" />
+        <converters:ActiveStatusToTextConverter x:Key="ActiveStatusText" />
+        <converters:ActiveStatusToActionTextConverter x:Key="ActiveActionText" />
     </Application.Resources>
 </Application>

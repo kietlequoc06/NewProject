@@ -1,12 +1,304 @@
 ﻿<Window x:Class="BookstorePOS.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:BookstorePOS.Wpf"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="BookstorePOS — Hệ thống Quản lý Nhà sách tại Quầy"
+        Width="1024"
+        Height="680"
+        MinWidth="860"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F6F9">
+    <DockPanel>
+        <!-- Header Bar -->
+        <Border DockPanel.Dock="Top"
+                Background="#1E3A5F"
+                Padding="20,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-    </Grid>
+                <StackPanel Grid.Column="0" Orientation="Vertical">
+                    <TextBlock Text="BookstorePOS"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="White" />
+                    <TextBlock Text="Ứng dụng Quản lý Nhà sách tại Quầy (Desktop POS)"
+                               FontSize="12"
+                               Foreground="#CFD8E3" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <StackPanel Orientation="Vertical"
+                                Margin="0,0,16,0"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentFullName}"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   Foreground="White"
+                                   HorizontalAlignment="Right" />
+                        <TextBlock FontSize="12"
+                                   Foreground="#B0C4DE"
+                                   HorizontalAlignment="Right">
+                            <Run Text="@" /><Run Text="{Binding CurrentUsername, Mode=OneWay}" /><Run Text=" • " /><Run Text="{Binding CurrentRoleDisplay, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <Button Content="Đăng xuất"
+                            Command="{Binding LogoutCommand}"
+                            Padding="14,7"
+                            Background="#C62828"
+                            Foreground="White"
+                            FontWeight="SemiBold"
+                            BorderThickness="0"
+                            Cursor="Hand" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Workspace Tabs -->
+        <TabControl Margin="16"
+                    Background="White"
+                    BorderBrush="#DCE1E7">
+            <!-- Tab 1: Overview / POS Home (Admin & Cashier) -->
+            <TabItem Header="Quầy POS &amp; Tổng quan" Padding="14,8">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20">
+                        <TextBlock Text="Chào mừng trở lại!"
+                                   FontSize="22"
+                                   FontWeight="Bold"
+                                   Foreground="#1E3A5F" />
+                        <TextBlock Text="{Binding RoleSummaryText}"
+                                   FontSize="14"
+                                   Foreground="#455A64"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,20" />
+
+                        <Border Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="Phiên làm việc hiện tại"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="#1E3A5F"
+                                           Margin="0,0,0,10" />
+                                <TextBlock Margin="0,2">
+                                    <Run Text="Họ và tên: " FontWeight="SemiBold" />
+                                    <Run Text="{Binding CurrentFullName, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Margin="0,2">
+                                    <Run Text="Tên đăng nhập: " FontWeight="SemiBold" />
+                                    <Run Text="{Binding CurrentUsername, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Margin="0,2">
+                                    <Run Text="Vai trò: " FontWeight="SemiBold" />
+                                    <Run Text="{Binding CurrentRoleDisplay, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Các phân hệ nghiệp vụ sắp triển khai: Quản lý Sách (FEAT-02), Bán hàng POS (FEAT-03), Nhập kho (FEAT-04), Trợ lý AI gợi ý sách (FEAT-05)."
+                                   FontSize="13"
+                                   Foreground="#607D8B"
+                                   TextWrapping="Wrap"
+                                   Margin="0,18,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: Staff Management (Admin ONLY) -->
+            <TabItem Header="Quản lý Nhân viên"
+                     Padding="14,8"
+                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Status & Error Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="320" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Create Staff Form -->
+                        <Border Grid.Column="0"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="16"
+                                VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Tạo tài khoản nhân viên"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Foreground="#1E3A5F"
+                                           Margin="0,0,0,14" />
+
+                                <TextBlock Text="Tên đăng nhập (3–50 ký tự, không khoảng trắng)"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <TextBox Text="{Binding NewUsername, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                         Padding="8,6"
+                                         Margin="0,0,0,10" />
+
+                                <TextBlock Text="Mật khẩu (tối thiểu 6 ký tự)"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <PasswordBox x:Name="NewStaffPasswordBox"
+                                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                             PasswordChanged="NewStaffPasswordBox_OnPasswordChanged"
+                                             Padding="8,6"
+                                             Margin="0,0,0,10" />
+
+                                <TextBlock Text="Họ và tên"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <TextBox Text="{Binding NewFullName, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                         Padding="8,6"
+                                         Margin="0,0,0,10" />
+
+                                <TextBlock Text="Vai trò"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding AvailableRoles}"
+                                          SelectedItem="{Binding NewRole}"
+                                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                          Padding="8,6"
+                                          Margin="0,0,0,16">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Converter={StaticResource RoleDisplay}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <Button Content="Tạo nhân viên"
+                                        Command="{Binding CreateStaffCommand}"
+                                        Height="36"
+                                        Background="#1E3A5F"
+                                        Foreground="White"
+                                        FontWeight="SemiBold"
+                                        BorderThickness="0"
+                                        Cursor="Hand" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Staff List Table -->
+                        <DockPanel Grid.Column="2">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="Danh sách tài khoản nhân viên"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Foreground="#1E3A5F"
+                                           VerticalAlignment="Center" />
+
+                                <Button Grid.Column="1"
+                                        Content="Tải lại"
+                                        Command="{Binding LoadStaffCommand}"
+                                        Padding="12,6"
+                                        Background="#ECEFF1"
+                                        Foreground="#263238"
+                                        BorderBrush="#CFD8DC"
+                                        Cursor="Hand" />
+                            </Grid>
+
+                            <DataGrid ItemsSource="{Binding StaffList}"
+                                      SelectedItem="{Binding SelectedStaff}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      RowHeight="36"
+                                      BorderBrush="#DCE1E7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID"
+                                                        Binding="{Binding Id}"
+                                                        Width="55" />
+                                    <DataGridTextColumn Header="Tên đăng nhập"
+                                                        Binding="{Binding Username}"
+                                                        Width="140" />
+                                    <DataGridTextColumn Header="Họ và tên"
+                                                        Binding="{Binding FullName}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Vai trò"
+                                                        Binding="{Binding Role, Converter={StaticResource RoleDisplay}}"
+                                                        Width="155" />
+                                    <DataGridTextColumn Header="Trạng thái"
+                                                        Binding="{Binding IsActive, Converter={StaticResource ActiveStatusText}}"
+                                                        Width="95" />
+                                    <DataGridTemplateColumn Header="Thao tác" Width="105">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding IsActive, Converter={StaticResource ActiveActionText}}"
+                                                        Command="{Binding DataContext.ToggleStaffActiveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Padding="10,4"
+                                                        Margin="4"
+                                                        Background="#ECEFF1"
+                                                        Foreground="#1E3A5F"
+                                                        FontWeight="SemiBold"
+                                                        BorderBrush="#B0BEC5"
+                                                        Cursor="Hand" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

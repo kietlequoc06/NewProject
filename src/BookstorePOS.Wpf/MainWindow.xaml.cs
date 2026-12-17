@@ -1,23 +1,46 @@
-﻿using System.Text;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using BookstorePOS.Wpf.ViewModels;
 
 namespace BookstorePOS.Wpf;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    private readonly MainViewModel _viewModel;
+
+    public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
+
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        DataContext = _viewModel;
+
+        _viewModel.NewStaffFormCleared += OnNewStaffFormCleared;
+        Loaded += MainWindow_OnLoaded;
+    }
+
+    private async void MainWindow_OnLoaded(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.InitializeAsync();
+    }
+
+    private void NewStaffPasswordBox_OnPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox passwordBox)
+        {
+            _viewModel.NewPassword = passwordBox.Password;
+        }
+    }
+
+    private void OnNewStaffFormCleared()
+    {
+        NewStaffPasswordBox.Clear();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _viewModel.NewStaffFormCleared -= OnNewStaffFormCleared;
+        Loaded -= MainWindow_OnLoaded;
+        base.OnClosed(e);
     }
 }

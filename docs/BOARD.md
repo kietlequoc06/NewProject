@@ -5,8 +5,8 @@
 ## 1. Danh sách Tính năng (Features)
 | Feature | Ưu tiên | Mô tả ngắn | Spec | Mốc báo cáo | Trạng thái |
 |---|---|---|---|---|---|
-| `FEAT-00` | Pha 0 | Smoke Test khung .NET 8 + CI GitHub Actions | [FEAT-00.md](specs/FEAT-00.md) | Report 4 (CI) | `in_progress` |
-| `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | *(Chưa tạo)* | Report 2, 3 | `backlog` |
+| `FEAT-00` | Pha 0 | Smoke Test khung .NET 8 + CI GitHub Actions | [FEAT-00.md](specs/FEAT-00.md) | Report 4 (CI) | `done` |
+| `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | [FEAT-01.md](specs/FEAT-01.md) | Report 2, 3 | `in_progress` |
 | `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | *(Chưa tạo)* | Report 2, 3 | `backlog` |
 | `FEAT-03` | Must | Bán hàng tại quầy POS (giỏ hàng, tồn kho transaction, hóa đơn) | *(Chưa tạo)* | Report 2, 3 | `backlog` |
 | `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | *(Chưa tạo)* | Report 3 | `backlog` |
@@ -16,7 +16,9 @@
 | `FEAT-08` | Could | Xuất hóa đơn/báo cáo PDF/CSV & đổi trả nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 | `FEAT-09` | Could | Phím tắt thu ngân & bộ lọc nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 
-## 2. Danh sách Task đang hoạt động
+## 2. Danh sách Task
 | Task | Feature | Track | Assignee | Depends On | Branch | Status | Review Round | PR |
 |---|---|---|---|---|---|---|---|---|
-| [T-000](tasks/T-000.md) | `FEAT-00` | `fast` | `dev` | `-` | `feat/FEAT-00-smoke-test` | `ready` | `0` | `-` |
+| [T-000](tasks/T-000.md) | `FEAT-00` | `fast` | `dev` | `-` | `feat/FEAT-00-smoke-test` | `done` | `0` | `#1` |
+| [T-001](tasks/T-001.md) | `FEAT-01` | `full` | `qa` | `-` | `feat/FEAT-01-auth-staff` | `done` | `0` | `-` |
+| [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `ready` | `0` | `-` |
