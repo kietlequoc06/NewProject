@@ -6,8 +6,8 @@
 | Feature | Ưu tiên | Mô tả ngắn | Spec | Mốc báo cáo | Trạng thái |
 |---|---|---|---|---|---|
 | `FEAT-00` | Pha 0 | Smoke Test khung .NET 8 + CI GitHub Actions | [FEAT-00.md](specs/FEAT-00.md) | Report 4 (CI) | `done` |
-| `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | [FEAT-01.md](specs/FEAT-01.md) | Report 2, 3 | `in_progress` |
-| `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | *(Chưa tạo)* | Report 2, 3 | `backlog` |
+| `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | [FEAT-01.md](specs/FEAT-01.md) | Report 2, 3 | `done` |
+| `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | [FEAT-02.md](specs/FEAT-02.md) | Report 2, 3 | `in_progress` |
 | `FEAT-03` | Must | Bán hàng tại quầy POS (giỏ hàng, tồn kho transaction, hóa đơn) | *(Chưa tạo)* | Report 2, 3 | `backlog` |
 | `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | *(Chưa tạo)* | Report 3 | `backlog` |
 | `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy (Gemini API + fallback nội bộ) | *(Chưa tạo)* | Report 4 | `backlog` |
@@ -20,5 +20,7 @@
 | Task | Feature | Track | Assignee | Depends On | Branch | Status | Review Round | PR |
 |---|---|---|---|---|---|---|---|---|
 | [T-000](tasks/T-000.md) | `FEAT-00` | `fast` | `dev` | `-` | `feat/FEAT-00-smoke-test` | `done` | `0` | `#1` |
-| [T-001](tasks/T-001.md) | `FEAT-01` | `full` | `qa` | `-` | `feat/FEAT-01-auth-staff` | `done` | `0` | `-` |
-| [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `ready` | `0` | `-` |
+| [T-001](tasks/T-001.md) | `FEAT-01` | `full` | `qa` | `-` | `feat/FEAT-01-auth-staff` | `done` | `0` | `#2` |
+| [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `done` | `0` | `#2` |
+| [T-003](tasks/T-003.md) | `FEAT-02` | `full` | `qa` | `-` | `feat/FEAT-02-books-categories` | `ready` | `0` | `-` |
+| [T-004](tasks/T-004.md) | `FEAT-02` | `full` | `dev` | `T-003` | `feat/FEAT-02-books-categories` | `backlog` | `0` | `-` |

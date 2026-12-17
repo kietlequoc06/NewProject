@@ -18,9 +18,9 @@
 ## Report 2: System Analysis & Architectural Design (`docs/templates/Report 2_System_Analysis_Design.docx`) — Hạn: `2026-12-31`
 | Mục trong Template `.docx` | File Markdown nguồn | Trạng thái | Nguồn/Task cập nhật |
 |---|---|---|---|
-| System Overview | `docs/report/report2-design.md#system-overview` | `empty` | Tuần 2 |
-| UML Diagrams (Use Case, Class, Sequence) | `docs/report/report2-design.md#uml-diagrams` | `empty` | Tuần 2 (`FEAT-01..03`) |
-| Database Design (ERD, Schema, Tables) | `docs/report/report2-design.md#database-design` | `empty` | `T-002` (`StaffAccounts`) + Tuần 2 |
+| System Overview | `docs/report/report2-design.md#system-overview` | `draft` | `T-002` (RBAC) + Tuần 2 |
+| UML Diagrams (Use Case, Class, Sequence) | `docs/report/report2-design.md#uml-diagrams` | `draft` | `T-002` (Auth), `T-004` (Catalog), `FEAT-03` |
+| Database Design (ERD, Schema, Tables) | `docs/report/report2-design.md#database-design` | `draft` | `T-002` (`StaffAccounts`), `T-004` (`Categories`, `Books`) |
 | User Interface (UI) Mockups | `docs/report/report2-design.md#user-interface-ui-mockups` | `empty` | Tuần 2 |
 | CI/CD Planning | `docs/report/report2-design.md#cicd-planning` | `empty` | `T-000` + Tuần 2 |
 | Team Contributions | `docs/report/report2-design.md#team-contributions` | `empty` | Tuần 2 |
@@ -29,12 +29,12 @@
 | Mục trong Template `.docx` | File Markdown nguồn | Trạng thái | Nguồn/Task cập nhật |
 |---|---|---|---|
 | Development Progress Overview | `docs/report/report3-development.md#development-progress-overview` | `empty` | Tuần 3 |
-| Implemented Features | `docs/report/report3-development.md#implemented-features` | `empty` | `FEAT-01..04`, `FEAT-06..07` |
-| Technical Implementation (OOP, EF Core, WPF, Multithreading) | `docs/report/report3-development.md#technical-implementation` | `empty` | `FEAT-01..04` |
-| Challenges and Solutions | `docs/report/report3-development.md#challenges-and-solutions` | `empty` | Dev logs |
+| Implemented Features | `docs/report/report3-development.md#implemented-features` | `draft` | `T-002` (`FEAT-01` xong), `T-004` (`FEAT-02`), `FEAT-03..07` |
+| Technical Implementation (OOP, EF Core, WPF, Multithreading) | `docs/report/report3-development.md#technical-implementation` | `draft` | `T-002`, `T-004`, `FEAT-03..04` |
+| Challenges and Solutions | `docs/report/report3-development.md#challenges-and-solutions` | `draft` | `T-002` + Dev logs |
 | Git Commit History | `docs/report/report3-development.md#git-commit-history` | `empty` | Git log Tuần 3 |
 | Code Quality and Documentation | `docs/report/report3-development.md#code-quality-and-documentation` | `empty` | Reviewers + CI |
-| Testing Activities | `docs/report/report3-development.md#testing-activities` | `empty` | QA & Dev test logs |
+| Testing Activities | `docs/report/report3-development.md#testing-activities` | `draft` | `T-001/T-002` (`75/75` pass) + `T-003/T-004` |
 | Next Steps | `docs/report/report3-development.md#next-steps` | `empty` | Cuối Tuần 3 |
 
 ## Report 4: AI + CI/CD + Testing (`docs/templates/Report 4_AI_CICD_Testing.docx`) — Hạn: `2027-01-14`
