@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BookstorePOS.Domain\BookstorePOS.Domain.csproj" />
+    <ProjectReference Include="..\BookstorePOS.Application\BookstorePOS.Application.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
