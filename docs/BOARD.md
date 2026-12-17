@@ -20,5 +20,5 @@
 | Task | Feature | Track | Assignee | Depends On | Branch | Status | Review Round | PR |
 |---|---|---|---|---|---|---|---|---|
 | [T-000](tasks/T-000.md) | `FEAT-00` | `fast` | `dev` | `-` | `feat/FEAT-00-smoke-test` | `done` | `0` | `#1` |
-| [T-001](tasks/T-001.md) | `FEAT-01` | `full` | `qa` | `-` | `feat/FEAT-01-auth-staff` | `ready` | `0` | `-` |
-| [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `backlog` | `0` | `-` |
+| [T-001](tasks/T-001.md) | `FEAT-01` | `full` | `qa` | `-` | `feat/FEAT-01-auth-staff` | `done` | `0` | `-` |
+| [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `ready` | `0` | `-` |
