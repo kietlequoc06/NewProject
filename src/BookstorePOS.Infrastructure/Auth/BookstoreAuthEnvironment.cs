@@ -2,8 +2,6 @@ using BookstorePOS.Application.Abstractions;
 using BookstorePOS.Application.Security;
 using BookstorePOS.Application.Services;
 using BookstorePOS.Domain.Contracts.Auth;
-using BookstorePOS.Domain.Entities;
-using BookstorePOS.Domain.Enums;
 using BookstorePOS.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -12,11 +10,6 @@ namespace BookstorePOS.Infrastructure.Auth;
 
 internal sealed class BookstoreAuthEnvironment : IBookstoreAuthEnvironment
 {
-    private const string DefaultAdminUsername = "admin";
-    private const string DefaultAdminNormalizedUsername = "ADMIN";
-    private const string DefaultAdminPassword = "Admin@123";
-    private const string DefaultAdminFullName = "System Administrator";
-
     private readonly string _connectionString;
     private readonly DbContextOptions<BookstoreDbContext> _dbContextOptions;
     private readonly IPasswordHasher _passwordHasher;
@@ -46,35 +39,12 @@ internal sealed class BookstoreAuthEnvironment : IBookstoreAuthEnvironment
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
-        EnsureDatabaseDirectoryExists(_connectionString);
-
         await _initLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await using var context = new BookstoreDbContext(_dbContextOptions);
-            await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
-
-            var adminExists = await context.StaffAccounts
-                .AsNoTracking()
-                .AnyAsync(s => s.NormalizedUsername == DefaultAdminNormalizedUsername, cancellationToken)
+            await BookstoreDatabaseInitializer
+                .InitializeAsync(_connectionString, _dbContextOptions, _passwordHasher, cancellationToken)
                 .ConfigureAwait(false);
-
-            if (!adminExists)
-            {
-                var defaultAdmin = new StaffAccount
-                {
-                    Username = DefaultAdminUsername,
-                    NormalizedUsername = DefaultAdminNormalizedUsername,
-                    PasswordHash = _passwordHasher.HashPassword(DefaultAdminPassword),
-                    FullName = DefaultAdminFullName,
-                    Role = UserRole.Admin,
-                    IsActive = true,
-                    CreatedAtUtc = DateTime.UtcNow
-                };
-
-                context.StaffAccounts.Add(defaultAdmin);
-                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            }
         }
         finally
         {
@@ -96,23 +66,5 @@ internal sealed class BookstoreAuthEnvironment : IBookstoreAuthEnvironment
 
         _initLock.Dispose();
         return ValueTask.CompletedTask;
-    }
-
-    private static void EnsureDatabaseDirectoryExists(string connectionString)
-    {
-        var builder = new SqliteConnectionStringBuilder(connectionString);
-        var dataSource = builder.DataSource;
-
-        if (string.IsNullOrWhiteSpace(dataSource) ||
-            string.Equals(dataSource, ":memory:", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
-        if (!string.IsNullOrWhiteSpace(directory) && !Directory.Exists(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
     }
 }

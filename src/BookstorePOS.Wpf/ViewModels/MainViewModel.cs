@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using BookstorePOS.Domain.Contracts.Auth;
+using BookstorePOS.Domain.Contracts.Catalog;
 using BookstorePOS.Domain.Enums;
 using BookstorePOS.Wpf.Commands;
 
@@ -22,13 +23,18 @@ public sealed class MainViewModel : ViewModelBase
     public MainViewModel(
         AuthSession currentSession,
         IAuthService authService,
-        IStaffService staffService)
+        IStaffService staffService,
+        ICategoryService categoryService,
+        IBookService bookService)
     {
         CurrentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _staffService = staffService ?? throw new ArgumentNullException(nameof(staffService));
+        ArgumentNullException.ThrowIfNull(categoryService);
+        ArgumentNullException.ThrowIfNull(bookService);
 
         IsAdmin = _authService.HasPermission(currentSession, UserRole.Admin);
+        Catalog = new CatalogViewModel(currentSession, authService, categoryService, bookService);
         AvailableRoles = [UserRole.Cashier, UserRole.Admin];
         StaffList = new ObservableCollection<StaffDto>();
 
@@ -58,6 +64,7 @@ public sealed class MainViewModel : ViewModelBase
     public string CurrentUsername => CurrentSession.Username;
     public UserRole CurrentRole => CurrentSession.Role;
     public bool IsAdmin { get; }
+    public CatalogViewModel Catalog { get; }
 
     public string CurrentRoleDisplay => CurrentSession.Role switch
     {
@@ -67,8 +74,8 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     public string RoleSummaryText => IsAdmin
-        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý nhân viên và vận hành quầy POS."
-        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): sử dụng các chức năng bán hàng tại quầy; khu vực Quản lý Nhân viên bị ẩn.";
+        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, quản lý Nhân viên và vận hành quầy POS."
+        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu & tìm kiếm nhanh Sách theo ISBN/Tên/Tác giả/Thể loại và vận hành quầy POS; các khu vực quản trị bị ẩn.";
 
     public IReadOnlyList<UserRole> AvailableRoles { get; }
     public ObservableCollection<StaffDto> StaffList { get; }
@@ -142,6 +149,8 @@ public sealed class MainViewModel : ViewModelBase
 
     public async Task InitializeAsync()
     {
+        await Catalog.InitializeAsync();
+
         if (IsAdmin)
         {
             await LoadStaffAsync();
