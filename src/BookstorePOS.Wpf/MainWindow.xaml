@@ -64,53 +64,637 @@
         <TabControl Margin="16"
                     Background="White"
                     BorderBrush="#DCE1E7">
-            <!-- Tab 1: Overview / POS Home (Admin & Cashier) -->
-            <TabItem Header="Quầy POS &amp; Tổng quan" Padding="14,8">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="20">
-                        <TextBlock Text="Chào mừng trở lại!"
-                                   FontSize="22"
-                                   FontWeight="Bold"
-                                   Foreground="#1E3A5F" />
-                        <TextBlock Text="{Binding RoleSummaryText}"
-                                   FontSize="14"
-                                   Foreground="#455A64"
-                                   TextWrapping="Wrap"
-                                   Margin="0,8,0,20" />
+            <!-- Tab 1: POS Sales Counter (Admin & Cashier) -->
+            <TabItem Header="Bán hàng POS" Padding="14,8">
+                <Grid Margin="16" DataContext="{Binding Pos}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-                        <Border Background="#F8FAFC"
+                    <!-- POS Status & Error Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Main 2-Column POS Layout -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="1*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Quick Book Search & Available Books -->
+                        <DockPanel Grid.Column="0">
+                            <Border DockPanel.Dock="Top"
+                                    Background="#F8FAFC"
+                                    BorderBrush="#DCE1E7"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12"
+                                    Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Tìm nhanh sách tại quầy (ISBN / Tên sách / Tác giả)"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#37474F"
+                                                   Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="8,6">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Return" Command="{Binding SearchBooksCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2"
+                                            Content="Tìm sách"
+                                            Command="{Binding SearchBooksCommand}"
+                                            VerticalAlignment="Bottom"
+                                            Height="34"
+                                            Padding="16,0"
+                                            Background="#1E3A5F"
+                                            Foreground="White"
+                                            FontWeight="SemiBold"
+                                            BorderThickness="0"
+                                            Cursor="Hand" />
+                                </Grid>
+                            </Border>
+
+                            <DataGrid ItemsSource="{Binding AvailableBooks}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      RowHeight="36"
+                                      BorderBrush="#DCE1E7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ISBN"
+                                                        Binding="{Binding Isbn}"
+                                                        Width="120" />
+                                    <DataGridTextColumn Header="Tên sách"
+                                                        Binding="{Binding Title}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Tác giả"
+                                                        Binding="{Binding Author}"
+                                                        Width="120" />
+                                    <DataGridTextColumn Header="Đơn giá"
+                                                        Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
+                                                        Width="95" />
+                                    <DataGridTextColumn Header="Tồn"
+                                                        Binding="{Binding StockQuantity}"
+                                                        Width="50" />
+                                    <DataGridTemplateColumn Header="Chọn" Width="92">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="+ Giỏ"
+                                                        Command="{Binding DataContext.Pos.AddToCartCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Padding="10,3"
+                                                        Margin="3"
+                                                        Background="#E8F5E9"
+                                                        Foreground="#1B5E20"
+                                                        FontWeight="SemiBold"
+                                                        BorderBrush="#81C784"
+                                                        Cursor="Hand" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+
+                        <!-- Right: Shopping Cart & Checkout Panel -->
+                        <Border Grid.Column="2"
+                                Background="#F8FAFC"
                                 BorderBrush="#DCE1E7"
                                 BorderThickness="1"
                                 CornerRadius="6"
-                                Padding="16">
-                            <StackPanel>
-                                <TextBlock Text="Phiên làm việc hiện tại"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Foreground="#1E3A5F"
-                                           Margin="0,0,0,10" />
-                                <TextBlock Margin="0,2">
-                                    <Run Text="Họ và tên: " FontWeight="SemiBold" />
-                                    <Run Text="{Binding CurrentFullName, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Margin="0,2">
-                                    <Run Text="Tên đăng nhập: " FontWeight="SemiBold" />
-                                    <Run Text="{Binding CurrentUsername, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Margin="0,2">
-                                    <Run Text="Vai trò: " FontWeight="SemiBold" />
-                                    <Run Text="{Binding CurrentRoleDisplay, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
+                                Padding="12">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Cart Header -->
+                                <Grid Grid.Row="0" Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0"
+                                               FontSize="15"
+                                               FontWeight="Bold"
+                                               Foreground="#1E3A5F"
+                                               VerticalAlignment="Center">
+                                        <Run Text="Giỏ hàng (" /><Run Text="{Binding TotalCartQuantity, Mode=OneWay}" /><Run Text=" cuốn)" />
+                                    </TextBlock>
+
+                                    <Button Grid.Column="1"
+                                            Content="Xóa giỏ"
+                                            Command="{Binding ClearCartCommand}"
+                                            Padding="10,4"
+                                            Background="#ECEFF1"
+                                            Foreground="#37474F"
+                                            BorderBrush="#CFD8DC"
+                                            Cursor="Hand" />
+                                </Grid>
+
+                                <!-- Cart Items Grid -->
+                                <DataGrid Grid.Row="1"
+                                          ItemsSource="{Binding CartItems}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          SelectionMode="Single"
+                                          HeadersVisibility="Column"
+                                          GridLinesVisibility="Horizontal"
+                                          RowHeight="34"
+                                          BorderBrush="#DCE1E7"
+                                          Margin="0,0,0,10">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Tên sách"
+                                                            Binding="{Binding Title}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="Đơn giá"
+                                                            Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
+                                                            Width="82" />
+                                        <DataGridTemplateColumn Header="SL" Width="88">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center">
+                                                        <Button Content="-"
+                                                                Command="{Binding DataContext.Pos.DecreaseQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Width="22"
+                                                                Height="22"
+                                                                Padding="0"
+                                                                Background="#ECEFF1"
+                                                                BorderBrush="#B0BEC5"
+                                                                Cursor="Hand" />
+                                                        <TextBlock Text="{Binding Quantity}"
+                                                                   Width="26"
+                                                                   TextAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   FontWeight="SemiBold" />
+                                                        <Button Content="+"
+                                                                Command="{Binding DataContext.Pos.IncreaseQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Width="22"
+                                                                Height="22"
+                                                                Padding="0"
+                                                                Background="#ECEFF1"
+                                                                BorderBrush="#B0BEC5"
+                                                                Cursor="Hand" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Thành tiền"
+                                                            Binding="{Binding LineTotal, Converter={StaticResource CurrencyVnd}}"
+                                                            Width="92" />
+                                        <DataGridTemplateColumn Header="" Width="44">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="X"
+                                                            Command="{Binding DataContext.Pos.RemoveCartItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Width="24"
+                                                            Height="22"
+                                                            Padding="0"
+                                                            Background="#FDECEA"
+                                                            Foreground="#B71C1C"
+                                                            FontWeight="Bold"
+                                                            BorderBrush="#F5C6CB"
+                                                            Cursor="Hand" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <!-- Payment & Live Summary Form -->
+                                <StackPanel Grid.Row="2">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="1*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Tên khách hàng (tùy chọn)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Chiết khấu (%)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="1.3*" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Thanh toán"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <ComboBox ItemsSource="{Binding AvailablePaymentMethods}"
+                                                      SelectedItem="{Binding SelectedPaymentMethod}"
+                                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                      Padding="6,5">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Converter={StaticResource PaymentMethodDisplay}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Tiền khách đưa (VNĐ)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding AmountPaidText, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5" />
+                                        </StackPanel>
+
+                                        <Button Grid.Column="4"
+                                                Content="Đủ tiền"
+                                                Command="{Binding FillExactAmountCommand}"
+                                                VerticalAlignment="Bottom"
+                                                Height="30"
+                                                Padding="8,0"
+                                                Background="#E3F2FD"
+                                                Foreground="#1565C0"
+                                                FontWeight="SemiBold"
+                                                BorderBrush="#90CAF9"
+                                                Cursor="Hand" />
+                                    </Grid>
+
+                                    <!-- Real-time Totals Box -->
+                                    <Border Background="White"
+                                            BorderBrush="#DCE1E7"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="10,8"
+                                            Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Tạm tính:" Foreground="#455A64" />
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Subtotal, Converter={StaticResource CurrencyVnd}}" FontWeight="SemiBold" />
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Giảm giá:" Foreground="#455A64" Margin="0,2,0,0" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiscountAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#C62828" FontWeight="SemiBold" Margin="0,2,0,0" />
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Tổng thanh toán:" FontSize="14" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TotalAmount, Converter={StaticResource CurrencyVnd}}" FontSize="15" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Tiền thối lại:" Foreground="#1B5E20" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ChangeAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#1B5E20" FontWeight="Bold" Margin="0,3,0,0" />
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding PaymentValidationHint}"
+                                               Foreground="#C62828"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,6"
+                                               Visibility="{Binding PaymentValidationHint, Converter={StaticResource StringNotEmptyToVis}}" />
+
+                                    <Button Content="Thanh toán &amp; Xuất hóa đơn"
+                                            Command="{Binding CheckoutCommand}"
+                                            Height="38"
+                                            Background="#1B5E20"
+                                            Foreground="White"
+                                            FontSize="14"
+                                            FontWeight="Bold"
+                                            BorderThickness="0"
+                                            Cursor="Hand" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: Order History (Admin: All orders, Cashier: Own orders only) -->
+            <TabItem Header="Lịch sử Hóa đơn" Padding="14,8">
+                <Grid Margin="16" DataContext="{Binding OrderHistory}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
                         </Border>
 
-                        <TextBlock Text="Các phân hệ đã hoàn thiện: Đăng nhập &amp; Nhân viên (FEAT-01), Sách &amp; Thể loại + Tìm kiếm nhanh (FEAT-02). Sắp triển khai: Bán hàng POS (FEAT-03), Nhập kho (FEAT-04), Trợ lý AI gợi ý sách (FEAT-05)."
-                                   FontSize="13"
-                                   Foreground="#607D8B"
-                                   TextWrapping="Wrap"
-                                   Margin="0,18,0,0" />
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
                     </StackPanel>
-                </ScrollViewer>
+
+                    <!-- Filter Bar -->
+                    <Border Grid.Row="1"
+                            Background="#F8FAFC"
+                            BorderBrush="#DCE1E7"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="155" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="155" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tìm theo Mã hóa đơn"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <TextBox Text="{Binding OrderCodeKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                         Padding="8,6">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding SearchOrdersCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Từ ngày"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <DatePicker SelectedDate="{Binding FromDate}"
+                                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Đến ngày"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <DatePicker SelectedDate="{Binding ToDate}"
+                                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                            </StackPanel>
+
+                            <Button Grid.Column="6"
+                                    Content="Tra cứu"
+                                    Command="{Binding SearchOrdersCommand}"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="16,0"
+                                    Background="#1E3A5F"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    BorderThickness="0"
+                                    Cursor="Hand" />
+
+                            <Button Grid.Column="8"
+                                    Content="Đặt lại"
+                                    Command="{Binding ResetFilterCommand}"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="12,0"
+                                    Background="#ECEFF1"
+                                    Foreground="#263238"
+                                    BorderBrush="#CFD8DC"
+                                    Cursor="Hand" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Orders Table + Order Detail Side Panel -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.45*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="1*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Orders List -->
+                        <DockPanel Grid.Column="0">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Danh sách Hóa đơn Bán hàng"
+                                               FontSize="16"
+                                               FontWeight="Bold"
+                                               Foreground="#1E3A5F" />
+                                    <TextBlock Text="{Binding ScopeHintText}"
+                                               FontSize="12"
+                                               Foreground="#546E7A" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding HistorySummaryText}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <DataGrid ItemsSource="{Binding Orders}"
+                                      SelectedItem="{Binding SelectedOrder}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      RowHeight="36"
+                                      BorderBrush="#DCE1E7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mã HĐ"
+                                                        Binding="{Binding OrderCode}"
+                                                        Width="150" />
+                                    <DataGridTextColumn Header="Thời gian"
+                                                        Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocalDateTime}}"
+                                                        Width="135" />
+                                    <DataGridTextColumn Header="Thu ngân"
+                                                        Binding="{Binding StaffName}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Khách hàng"
+                                                        Binding="{Binding CustomerName, Converter={StaticResource CustomerNameFallback}}"
+                                                        Width="115" />
+                                    <DataGridTextColumn Header="Thanh toán"
+                                                        Binding="{Binding PaymentMethod, Converter={StaticResource PaymentMethodDisplay}}"
+                                                        Width="125" />
+                                    <DataGridTextColumn Header="Tổng tiền"
+                                                        Binding="{Binding TotalAmount, Converter={StaticResource CurrencyVnd}}"
+                                                        Width="105" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+
+                        <!-- Selected Order Details & Receipt Action -->
+                        <Border Grid.Column="2"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0"
+                                               Text="Chi tiết Hóa đơn (Snapshot)"
+                                               FontSize="15"
+                                               FontWeight="Bold"
+                                               Foreground="#1E3A5F"
+                                               VerticalAlignment="Center" />
+
+                                    <Button Grid.Column="1"
+                                            Content="Xem / Lưu biên lai"
+                                            Command="{Binding ViewReceiptCommand}"
+                                            Padding="12,5"
+                                            Background="#1E3A5F"
+                                            Foreground="White"
+                                            FontWeight="SemiBold"
+                                            BorderThickness="0"
+                                            Cursor="Hand" />
+                                </Grid>
+
+                                <DataGrid ItemsSource="{Binding SelectedOrderItems}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          SelectionMode="Single"
+                                          HeadersVisibility="Column"
+                                          GridLinesVisibility="Horizontal"
+                                          RowHeight="34"
+                                          BorderBrush="#DCE1E7">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="ISBN"
+                                                            Binding="{Binding Isbn}"
+                                                            Width="105" />
+                                        <DataGridTextColumn Header="Tên sách"
+                                                            Binding="{Binding Title}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="SL"
+                                                            Binding="{Binding Quantity}"
+                                                            Width="42" />
+                                        <DataGridTextColumn Header="Đơn giá"
+                                                            Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
+                                                            Width="85" />
+                                        <DataGridTextColumn Header="Thành tiền"
+                                                            Binding="{Binding LineTotal, Converter={StaticResource CurrencyVnd}}"
+                                                            Width="92" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
             </TabItem>
 
             <!-- Tab 2: Books & Categories (Admin: Full CRUD, Cashier: Search & Lookup) -->
