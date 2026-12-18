@@ -1,4 +1,6 @@
+using BookstorePOS.Application.Services;
 using BookstorePOS.Domain.Contracts.Ai;
+using BookstorePOS.Infrastructure.Ai;
 
 namespace BookstorePOS.Infrastructure;
 
@@ -9,11 +11,43 @@ public static class AiModuleFactory
         IAiTextGenerationClient? aiClient = null,
         TimeSpan? aiTimeout = null)
     {
-        throw new NotImplementedException("Implemented in T-010 by Dev.");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new ArgumentException("Chuỗi kết nối cơ sở dữ liệu không được để trống.", nameof(connectionString));
+        }
+
+        var resolvedTimeout = aiTimeout ?? AiAssistantService.DefaultAiTimeout;
+        if (resolvedTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(aiTimeout),
+                "Thời gian chờ AI (aiTimeout) phải lớn hơn 0.");
+        }
+
+        return new BookstoreAiEnvironment(
+            connectionString,
+            aiClient,
+            resolvedTimeout,
+            ownsAiClient: false);
     }
 
     public static IBookstoreAiEnvironment CreateForSqliteFromEnvironment(string connectionString)
     {
-        throw new NotImplementedException("Implemented in T-010 by Dev.");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new ArgumentException("Chuỗi kết nối cơ sở dữ liệu không được để trống.", nameof(connectionString));
+        }
+
+        var settings = EnvFileLoader.ResolveGeminiSettings();
+        var geminiClient = new GeminiRestAiClient(
+            apiKey: settings.ApiKey,
+            model: settings.Model,
+            timeout: settings.Timeout);
+
+        return new BookstoreAiEnvironment(
+            connectionString,
+            geminiClient,
+            settings.Timeout,
+            ownsAiClient: true);
     }
 }

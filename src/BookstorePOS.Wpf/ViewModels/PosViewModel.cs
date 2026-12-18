@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using BookstorePOS.Application.Services;
+using BookstorePOS.Domain.Contracts.Ai;
 using BookstorePOS.Domain.Contracts.Auth;
 using BookstorePOS.Domain.Contracts.Catalog;
 using BookstorePOS.Domain.Contracts.Pos;
@@ -57,12 +58,21 @@ public sealed class PosViewModel : ViewModelBase
     private readonly AuthSession _currentSession;
     private readonly IBookService _bookService;
     private readonly IPosOrderService _posOrderService;
+    private readonly IAiAssistantService _aiAssistantService;
 
     private string _searchKeyword = string.Empty;
     private string _customerName = string.Empty;
     private string _discountPercentText = "0";
     private PaymentMethod _selectedPaymentMethod = PaymentMethod.Cash;
     private string _amountPaidText = string.Empty;
+
+    private string _customerInterest = string.Empty;
+    private RecommendationSource? _aiRecommendationSource;
+    private bool _hasAiRecommendationResult;
+    private string? _aiSummaryText = "Nhập nhu cầu khách hàng hoặc chọn sách vào giỏ rồi nhấn 'Gợi ý sách AI'.";
+    private string? _aiFallbackNotice;
+    private string? _aiErrorMessage;
+    private bool _isAiBusy;
 
     private decimal _subtotal;
     private decimal _discountAmount;
@@ -77,14 +87,17 @@ public sealed class PosViewModel : ViewModelBase
     public PosViewModel(
         AuthSession currentSession,
         IBookService bookService,
-        IPosOrderService posOrderService)
+        IPosOrderService posOrderService,
+        IAiAssistantService aiAssistantService)
     {
         _currentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
         _bookService = bookService ?? throw new ArgumentNullException(nameof(bookService));
         _posOrderService = posOrderService ?? throw new ArgumentNullException(nameof(posOrderService));
+        _aiAssistantService = aiAssistantService ?? throw new ArgumentNullException(nameof(aiAssistantService));
 
         AvailableBooks = new ObservableCollection<BookDto>();
         CartItems = new ObservableCollection<PosCartItemViewModel>();
+        RecommendedBooks = new ObservableCollection<RecommendedBookDto>();
         AvailablePaymentMethods = [PaymentMethod.Cash, PaymentMethod.BankTransfer, PaymentMethod.Card];
 
         SearchBooksCommand = new AsyncRelayCommand(
@@ -120,13 +133,75 @@ public sealed class PosViewModel : ViewModelBase
             _ => CheckoutAsync(),
             _ => !IsBusy && CartItems.Count > 0,
             ex => ErrorMessage = $"Lỗi khi thanh toán hóa đơn: {ex.Message}");
+
+        GetAiRecommendationsCommand = new AsyncRelayCommand(
+            _ => GetAiRecommendationsAsync(),
+            _ => !IsAiBusy,
+            ex => AiErrorMessage = $"Lỗi khi lấy gợi ý sách AI: {ex.Message}");
+
+        AddRecommendedToCartCommand = new AsyncRelayCommand(
+            param => AddRecommendedToCartAsync(param as RecommendedBookDto),
+            param => !IsBusy && param is RecommendedBookDto,
+            ex => ErrorMessage = $"Lỗi khi thêm sách gợi ý vào giỏ: {ex.Message}");
     }
 
     public event Func<SaleOrderDto, string, Task>? OrderCompletedAsync;
 
     public ObservableCollection<BookDto> AvailableBooks { get; }
     public ObservableCollection<PosCartItemViewModel> CartItems { get; }
+    public ObservableCollection<RecommendedBookDto> RecommendedBooks { get; }
     public IReadOnlyList<PaymentMethod> AvailablePaymentMethods { get; }
+
+    public string CustomerInterest
+    {
+        get => _customerInterest;
+        set => SetProperty(ref _customerInterest, value);
+    }
+
+    public RecommendationSource? AiRecommendationSource
+    {
+        get => _aiRecommendationSource;
+        private set => SetProperty(ref _aiRecommendationSource, value);
+    }
+
+    public bool HasAiRecommendationResult
+    {
+        get => _hasAiRecommendationResult;
+        private set => SetProperty(ref _hasAiRecommendationResult, value);
+    }
+
+    public string? AiSummaryText
+    {
+        get => _aiSummaryText;
+        private set => SetProperty(ref _aiSummaryText, value);
+    }
+
+    public string? AiFallbackNotice
+    {
+        get => _aiFallbackNotice;
+        private set => SetProperty(ref _aiFallbackNotice, value);
+    }
+
+    public string? AiErrorMessage
+    {
+        get => _aiErrorMessage;
+        private set => SetProperty(ref _aiErrorMessage, value);
+    }
+
+    public bool IsAiBusy
+    {
+        get => _isAiBusy;
+        private set
+        {
+            if (SetProperty(ref _isAiBusy, value))
+            {
+                OnPropertyChanged(nameof(AiButtonText));
+                GetAiRecommendationsCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string AiButtonText => IsAiBusy ? "Đang gợi ý..." : "Gợi ý sách AI";
 
     public string SearchKeyword
     {
@@ -234,6 +309,8 @@ public sealed class PosViewModel : ViewModelBase
     public RelayCommand ClearCartCommand { get; }
     public RelayCommand FillExactAmountCommand { get; }
     public AsyncRelayCommand CheckoutCommand { get; }
+    public AsyncRelayCommand GetAiRecommendationsCommand { get; }
+    public AsyncRelayCommand AddRecommendedToCartCommand { get; }
 
     public async Task InitializeAsync()
     {
@@ -526,6 +603,78 @@ public sealed class PosViewModel : ViewModelBase
         ClearCartCommand.RaiseCanExecuteChanged();
         FillExactAmountCommand.RaiseCanExecuteChanged();
         CheckoutCommand.RaiseCanExecuteChanged();
+        AddRecommendedToCartCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task GetAiRecommendationsAsync()
+    {
+        AiErrorMessage = null;
+        AiFallbackNotice = null;
+        IsAiBusy = true;
+
+        try
+        {
+            var cartBookIds = CartItems.Select(i => i.BookId).Distinct().ToList();
+            var request = new BookRecommendationRequest(
+                CartBookIds: cartBookIds,
+                CustomerInterest: CustomerInterest,
+                MaxResults: 5,
+                OnlyInStock: true);
+
+            var result = await _aiAssistantService.RecommendBooksAsync(_currentSession, request);
+            if (!result.Succeeded || result.Data is null)
+            {
+                AiErrorMessage = result.ErrorMessage ?? "Không thể tải gợi ý sách AI.";
+                return;
+            }
+
+            var response = result.Data;
+            AiRecommendationSource = response.Source;
+            HasAiRecommendationResult = true;
+            AiSummaryText = response.Summary;
+            AiFallbackNotice = response.UsedFallback && !string.IsNullOrWhiteSpace(response.FallbackReason)
+                ? $"Chế độ dự phòng: {response.FallbackReason}"
+                : null;
+
+            RecommendedBooks.Clear();
+            foreach (var rec in response.Recommendations)
+            {
+                RecommendedBooks.Add(rec);
+            }
+        }
+        finally
+        {
+            IsAiBusy = false;
+        }
+    }
+
+    private async Task AddRecommendedToCartAsync(RecommendedBookDto? recommended)
+    {
+        if (recommended is null)
+        {
+            return;
+        }
+
+        var book = AvailableBooks.FirstOrDefault(b => b.Id == recommended.BookId);
+        if (book is null)
+        {
+            var lookup = await _bookService.GetBookByIdAsync(_currentSession, recommended.BookId);
+            if (!lookup.Succeeded || lookup.Data is null)
+            {
+                ErrorMessage = lookup.ErrorMessage ?? $"Không thể tải thông tin sách '{recommended.Title}'.";
+                return;
+            }
+
+            book = lookup.Data;
+        }
+
+        var countBefore = TotalCartQuantity;
+        AddToCart(book);
+        if (TotalCartQuantity > countBefore)
+        {
+            RecommendedBooks.Remove(recommended);
+            StatusMessage = $"Đã thêm '{book.Title}' từ Trợ lý AI vào giỏ hàng.";
+        }
     }
 
     private static bool TryParseOptionalDecimal(string? raw, decimal defaultValue, out decimal value)
