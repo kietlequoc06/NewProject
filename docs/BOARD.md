@@ -26,5 +26,5 @@
 | [T-004](tasks/T-004.md) | `FEAT-02` | `full` | `dev` | `T-003` | `feat/FEAT-02-books-categories` | `done` | `0` | `#3` |
 | [T-005](tasks/T-005.md) | `FEAT-03` | `full` | `qa` | `-` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
 | [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
-| [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `ready` | `0` | `-` |
-| [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `backlog` | `0` | `-` |
+| [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `-` |
+| [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `ready` | `0` | `-` |
