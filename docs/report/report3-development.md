@@ -4,8 +4,9 @@
 - `T-000` (`FEAT-00`): Repository bootstrap, solution scaffolding, and GitHub Actions CI smoke test — **Done** (PR #1 merged).
 - `T-001` & `T-002` (`FEAT-01`): Authentication, RBAC (`Admin`/`Cashier`), Staff Management (EF Core SQLite + Services + WPF MVVM UI) — **Done** (PR #2 merged).
 - `T-003` & `T-004` (`FEAT-02`): Book & Category Management + Quick Counter Search (EF Core 1–N `Categories`–`Books`, `CategoryService`, `BookService`, `CatalogModuleFactory`, WPF Catalog MVVM tab) — **Done** (PR #3 merged).
-- `T-005` & `T-006` (`FEAT-03`): POS Counter Sales, Atomic EF Core Stock Deduction Transaction, Order History RBAC & Receipt Export (`SaleOrders`/`SaleOrderItems`, `PosOrderService`, `EfPosOrderRepository`, `PosModuleFactory`, WPF POS & Order History MVVM tabs + `ReceiptWindow`) — **Implemented & Verified (`in_review`)**.
-- `[TODO: Cập nhật tiến độ FEAT-04..07 trong các tuần tiếp theo]`
+- `T-005` & `T-006` (`FEAT-03`): POS Counter Sales, Atomic EF Core Stock Deduction Transaction, Order History RBAC & Receipt Export (`SaleOrders`/`SaleOrderItems`, `PosOrderService`, `EfPosOrderRepository`, `PosModuleFactory`, WPF POS & Order History MVVM tabs + `ReceiptWindow`) — **Done** (PR #4 merged).
+- `T-007` & `T-008` (`FEAT-04`): Inventory Stock-In Transactions & Multithreaded Low-Stock Alert Monitoring (`StockReceipts`/`StockReceiptItems`, `InventoryService`, `EfInventoryRepository`, `LowStockMonitor`, `SqliteWriteLockRegistry`, `InventoryModuleFactory`, WPF header alert badge + Inventory & Alerts MVVM tab) — **Implemented & Verified (`in_review`)**.
+- `[TODO: Cập nhật tiến độ FEAT-05..07 trong các tuần tiếp theo]`
 
 ## Implemented Features
 ### `FEAT-01`: Authentication, Role-Based Access Control (`Admin`/`Cashier`) & Staff Management
@@ -66,20 +67,39 @@
   - Added **Lịch sử Hóa đơn** tab (`OrderHistoryViewModel`) with OrderCode/Date filters, RBAC scope indicator, snapshot item detail grid, and **Xem / Lưu biên lai** action.
   - `[CHÈN HÌNH 3.3: Màn hình Bán hàng Quầy POS & Biên lai Hóa đơn]`
 
-`[TODO: Bổ sung FEAT-04..07 sau khi triển khai]`
+### `FEAT-04`: Inventory Stock-In Transactions & Multithreaded Low-Stock Alert Monitoring
+- **Database Schema & Legacy Upgrade (`BookstoreDbContext` + `BookstoreDatabaseInitializer` + `InventoryModuleFactory`):**
+  - Extended `BookstoreDbContext` to 7 tables by adding `StockReceipts` (`IX_StockReceipts_ReceiptCode` unique index, `IX_StockReceipts_StaffId`, `IX_StockReceipts_CreatedAtUtc`, FK `StaffId -> StaffAccounts.Id` `Restrict`) and `StockReceiptItems` (`IX_StockReceiptItems_StockReceiptId`, `IX_StockReceiptItems_BookId`, FK `StockReceiptId -> StockReceipts.Id` `Cascade`, FK `BookId -> Books.Id` `Restrict`).
+  - Added idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL statements in `BookstoreDatabaseInitializer` so legacy `FEAT-01..03` SQLite databases upgrade cleanly with zero data loss while keeping `AuthModuleFactory`, `CatalogModuleFactory`, and `PosModuleFactory` 100% backward compatible.
+- **Atomic Stock-In Receipt Service (`IInventoryService` / `InventoryService` + `EfInventoryRepository`):**
+  - `CreateStockReceiptAsync` (Admin-only, verified both in service RBAC and inside the DB transaction that `StaffAccount` exists, has `UserRole.Admin`, and `IsActive == true`): validates `SupplierName` (trimmed 2–150 chars), normalizes `Notes`, enforces non-empty items (`BookId > 0`, `Quantity > 0`, `UnitCost > 0`), rejects duplicate `BookId` rows in the same receipt, verifies all books exist and `IsActive == true`, executes atomic `ExecuteUpdateAsync` stock increments (`StockQuantity = StockQuantity + qty`) in deterministic `BookId` order inside a `Serializable` EF Core transaction, generates unique `IMP-yyyyMMdd-XXXXXX` codes, and stores immutable `BookIsbnSnapshot`/`BookTitleSnapshot` rows.
+  - Shared `SqliteWriteLockRegistry` (`ConcurrentDictionary<string, SemaphoreSlim>` keyed by canonical DB path) coordinates writes across both `EfPosOrderRepository` (POS sales) and `EfInventoryRepository` (stock-in receipts), ensuring zero lost updates and zero overselling under simultaneous `Task.WhenAll` workloads.
+  - `GetStockReceiptByIdAsync` & `GetStockReceiptsAsync` (Admin-only): filters by `FromUtc`, `ToUtc`, case-insensitive `SupplierKeyword` and `ReceiptCodeKeyword`, sorted newest-first (`CreatedAtUtc` desc, `Id` desc).
+  - `GetLowStockBooksAsync` (`Admin` & `Cashier`): returns books with `StockQuantity <= LowStockThreshold` (active-only by default, optional `includeInactive`), computes `Deficit = Math.Max(0, LowStockThreshold - StockQuantity)`, and sorts by urgency (`StockQuantity` asc → `Title` asc case-insensitive → `BookId` asc).
+- **Multithreaded Background Low-Stock Monitor (`ILowStockMonitor` / `LowStockMonitor`):**
+  - Runs an asynchronous background polling loop (`Task.Run` + `PeriodicTimer` + `CancellationTokenSource`) that scans active low-stock books periodically without blocking caller or UI threads.
+  - Exposes thread-safe immutable snapshots (`LatestAlerts`, `LastCheckedAtUtc`, `IsRunning`) via `Volatile.Read`/`Volatile.Write` on a private `MonitorSnapshot` record and raises `AlertsUpdated` outside locks.
+  - Enforces `interval > TimeSpan.Zero` (`ArgumentOutOfRangeException`), idempotent `Start(...)` and `StopAsync()`, and guarantees clean shutdown inside `BookstoreInventoryEnvironment.DisposeAsync()` before clearing SQLite pools so no events fire after stop/dispose.
+- **WPF Desktop UI (`BookstorePOS.Wpf`):**
+  - Migrated `App.xaml.cs` to `InventoryModuleFactory.CreateForSqlite`.
+  - Starts `LowStockMonitor.Start(TimeSpan.FromSeconds(30))` upon opening `MainWindow` and stops cleanly on logout/close; binds a clickable header badge **"Sắp hết hàng (N)"** updated safely from background threads via `Dispatcher.InvokeAsync`.
+  - Added **Nhập kho & Cảnh báo** tab (`InventoryViewModel`): real-time low-stock alert grid with **Quét lại ngay** (`Admin` & `Cashier`), plus Admin-only **Lập Phiếu nhập kho mới** (multi-line draft, quick-pick `+ Nhập` from alert rows, live cost summary) and **Lịch sử Phiếu nhập kho** (filters + snapshot detail grid), automatically refreshing Catalog, POS, and alerts after every stock receipt.
+  - `[CHÈN HÌNH 3.4: Màn hình Nhập kho & Cảnh báo Sắp hết hàng]`
+
+`[TODO: Bổ sung FEAT-05..07 sau khi triển khai]`
 
 ## Technical Implementation
 ### OOP Principles
 - **Clean Layered Architecture & Dependency Inversion (`Domain` ← `Application` ← `Infrastructure` ← `Wpf`):**
-  - **Abstraction / Interfaces:** `IAuthService`, `IStaffService`, `IBookstoreAuthEnvironment`, `ICategoryService`, `IBookService`, `IBookstoreCatalogEnvironment`, `IPosOrderService`, `IBookstorePosEnvironment` (in `Domain`), `IStaffRepository`, `ICategoryRepository`, `IBookRepository`, `IPosOrderRepository`, `IPasswordHasher` (in `Application`) decouple business logic from EF Core and WPF.
-  - **Encapsulation:** `AuthService`, `StaffService`, `CategoryService`, `BookService`, `PosOrderService`, `PosPricingCalculator`, `Pbkdf2PasswordHasher`, `EfStaffRepository`, `EfCategoryRepository`, `EfBookRepository`, `EfPosOrderRepository`, `BookstoreAuthEnvironment`, `BookstoreCatalogEnvironment`, and `BookstorePosEnvironment` encapsulate validation, transaction boundaries, cryptographic hashing, and DB lifecycle details behind immutable record DTOs (`AuthSession`, `AuthResult`, `StaffDto`, `CategoryDto`, `BookDto`, `SaleOrderDto`, `SaleOrderItemDto`, `OrderQueryFilter`, `OperationResult<T>`).
-  - **Inheritance & Polymorphism:** `ViewModelBase` provides shared `INotifyPropertyChanged` infrastructure inherited by `LoginViewModel`, `MainViewModel`, `CatalogViewModel`, `PosViewModel`, `PosCartItemViewModel`, and `OrderHistoryViewModel`; `RelayCommand` and `AsyncRelayCommand` implement WPF `ICommand`; custom `IValueConverter` classes (`AuthUiConverters`, `CatalogUiConverters`, `PosUiConverters`) and `BindingProxy` (`Freezable`) bridge domain types cleanly for XAML bindings.
+  - **Abstraction / Interfaces:** `IAuthService`, `IStaffService`, `IBookstoreAuthEnvironment`, `ICategoryService`, `IBookService`, `IBookstoreCatalogEnvironment`, `IPosOrderService`, `IBookstorePosEnvironment`, `IInventoryService`, `ILowStockMonitor`, `IBookstoreInventoryEnvironment` (in `Domain`), `IStaffRepository`, `ICategoryRepository`, `IBookRepository`, `IPosOrderRepository`, `IInventoryRepository`, `IPasswordHasher` (in `Application`) decouple business logic from EF Core and WPF.
+  - **Encapsulation:** `AuthService`, `StaffService`, `CategoryService`, `BookService`, `PosOrderService`, `PosPricingCalculator`, `InventoryService`, `LowStockMonitor`, `Pbkdf2PasswordHasher`, `EfStaffRepository`, `EfCategoryRepository`, `EfBookRepository`, `EfPosOrderRepository`, `EfInventoryRepository`, `SqliteWriteLockRegistry`, and the four Environment classes encapsulate validation, transaction boundaries, background polling state, cryptographic hashing, and DB lifecycle details behind immutable record DTOs (`StockReceiptDto`, `StockReceiptItemDto`, `LowStockAlertDto`, `SaleOrderDto`, `BookDto`, `CategoryDto`, `StaffDto`, `OperationResult<T>`).
+  - **Inheritance & Polymorphism:** `ViewModelBase` provides shared `INotifyPropertyChanged` infrastructure inherited by `LoginViewModel`, `MainViewModel`, `CatalogViewModel`, `PosViewModel`, `PosCartItemViewModel`, `OrderHistoryViewModel`, and `InventoryViewModel`; `RelayCommand` and `AsyncRelayCommand` implement WPF `ICommand`; custom `IValueConverter` classes (`AuthUiConverters`, `CatalogUiConverters`, `PosUiConverters`) and `BindingProxy` (`Freezable`) bridge domain types cleanly for XAML bindings.
 
 ### EF Core
 - Package: `Microsoft.EntityFrameworkCore.Sqlite` `8.0.11` (`net8.0`).
-- `BookstoreDbContext` configures `StaffAccounts`, `Categories`, `Books`, `SaleOrders`, and `SaleOrderItems` via Fluent API (`ToTable`, `HasKey`, `HasMaxLength`, `HasPrecision`, `HasConversion<int>`, unique indexes `IX_StaffAccounts_NormalizedUsername`, `IX_Categories_NormalizedName`, `IX_Books_NormalizedIsbn`, `IX_SaleOrders_OrderCode`, foreign-key indexes, `DeleteBehavior.Restrict` for `Category -> Book`, `StaffAccount -> SaleOrder`, `Book -> SaleOrderItem`, and `DeleteBehavior.Cascade` for `SaleOrder -> SaleOrderItem`).
-- `EfPosOrderRepository` wraps stock verification, conditional atomic `ExecuteUpdateAsync` stock deduction (`StockQuantity = StockQuantity - qty WHERE Id = @id AND IsActive = 1 AND StockQuantity >= qty`), and `SaleOrder`/`SaleOrderItems` insertion inside an explicit EF Core transaction (`BeginTransactionAsync(IsolationLevel.Serializable)` / `CommitAsync` / `RollbackAsync`), guaranteeing all-or-nothing atomicity.
-- `BookstoreDatabaseInitializer` centralizes thread-safe `EnsureCreatedAsync` + idempotent SQLite schema upgrade DDL + idempotent Admin seed for `AuthModuleFactory`, `CatalogModuleFactory`, and `PosModuleFactory`, preserving full backward compatibility across phases.
+- `BookstoreDbContext` configures all **7 tables** (`StaffAccounts`, `Categories`, `Books`, `SaleOrders`, `SaleOrderItems`, `StockReceipts`, `StockReceiptItems`) via Fluent API (`ToTable`, `HasKey`, `HasMaxLength`, `HasPrecision`, `HasConversion<int>`, unique indexes `IX_StaffAccounts_NormalizedUsername`, `IX_Categories_NormalizedName`, `IX_Books_NormalizedIsbn`, `IX_SaleOrders_OrderCode`, `IX_StockReceipts_ReceiptCode`, foreign-key indexes, `DeleteBehavior.Restrict` for `Category -> Book`, `StaffAccount -> SaleOrder`, `Book -> SaleOrderItem`, `StaffAccount -> StockReceipt`, `Book -> StockReceiptItem`, and `DeleteBehavior.Cascade` for `SaleOrder -> SaleOrderItem` and `StockReceipt -> StockReceiptItem`).
+- `EfPosOrderRepository` and `EfInventoryRepository` wrap atomic stock updates (`ExecuteUpdateAsync` decrement/increment in deterministic `BookId` order) and parent/child persistence inside explicit EF Core transactions (`BeginTransactionAsync(IsolationLevel.Serializable)` / `CommitAsync` / `RollbackAsync`), guaranteeing all-or-nothing atomicity.
+- `BookstoreDatabaseInitializer` centralizes thread-safe `EnsureCreatedAsync` + idempotent SQLite schema upgrade DDL + idempotent Admin seed for `AuthModuleFactory`, `CatalogModuleFactory`, `PosModuleFactory`, and `InventoryModuleFactory`, preserving full backward compatibility across phases.
 
 ### Security: Salted Password Hashing
 - `Pbkdf2PasswordHasher` (`src/BookstorePOS.Application/Security/Pbkdf2PasswordHasher.cs`) derives 32-byte keys via `Rfc2898DeriveBytes.Pbkdf2` (HMAC-SHA256, 100,000 iterations) with a fresh cryptographically random 16-byte salt per password (`RandomNumberGenerator.GetBytes`).
@@ -90,17 +110,19 @@
 - Strict **MVVM** separation in `src/BookstorePOS.Wpf`:
   - `Views/LoginWindow.xaml` ↔ `ViewModels/LoginViewModel.cs`
   - `Views/ReceiptWindow.xaml` (receipt preview, clipboard copy, `.txt` export via `SaveFileDialog`)
-  - `MainWindow.xaml` ↔ `ViewModels/MainViewModel.cs`, `ViewModels/PosViewModel.cs`, `ViewModels/OrderHistoryViewModel.cs`, and `ViewModels/CatalogViewModel.cs`
+  - `MainWindow.xaml` ↔ `ViewModels/MainViewModel.cs`, `ViewModels/PosViewModel.cs`, `ViewModels/OrderHistoryViewModel.cs`, `ViewModels/CatalogViewModel.cs`, and `ViewModels/InventoryViewModel.cs`
   - `Commands/AsyncRelayCommand.cs`, `Commands/RelayCommand.cs`
   - `Converters/AuthUiConverters.cs`, `Converters/CatalogUiConverters.cs`, `Converters/PosUiConverters.cs`, `Converters/BindingProxy.cs`
-- Role-based UI visibility: the Staff Management tab, Catalog Admin side panel, and Books `DataGrid` action column bind `Visibility` to `IsAdmin`; Order History displays scope banners and enforces Admin-vs-Cashier data isolation via `IPosOrderService`.
-- `App.xaml` uses `ShutdownMode="OnExplicitShutdown"` to orchestrate seamless `LoginWindow` ↔ `MainWindow` transitions on login and logout, storing local runtime DB in `%LOCALAPPDATA%\BookstorePOS\bookstore_pos.db` initialized via `PosModuleFactory`.
+- Role-based UI visibility: the Staff Management tab, Catalog Admin side panel, Stock Receipt creation form, Stock Receipt History sub-tab, and quick-import action column bind `Visibility` to `IsAdmin`; `Cashier` retains read-only access to Book Lookup, Own Order History, and Real-Time Low-Stock Alerts.
+- `App.xaml` uses `ShutdownMode="OnExplicitShutdown"` to orchestrate seamless `LoginWindow` ↔ `MainWindow` transitions on login and logout, storing local runtime DB in `%LOCALAPPDATA%\BookstorePOS\bookstore_pos.db` initialized via `InventoryModuleFactory`.
 
 ### Multithreading Techniques
-- All EF Core database queries, transactions, schema initialization, and authentication/staff/catalog/POS service calls are asynchronous (`async/await` with `CancellationToken` propagation and `ConfigureAwait(false)` in non-UI layers).
-- `AsyncRelayCommand` invokes checkout, search, order history lookup, receipt export, catalog CRUD, and staff actions asynchronously without blocking the WPF Dispatcher thread, preventing duplicate submissions via `IsBusy`.
-- `EfPosOrderRepository` combines a canonical-DB-path `ConcurrentDictionary<string, SemaphoreSlim>` write lock with EF Core `Serializable` transactions and conditional SQL stock updates (`WHERE Id = @id AND IsActive = 1 AND StockQuantity >= @qty` ordered by `BookId`) to prevent SQLite write contention and guarantee zero negative stock under parallel `Task.WhenAll` checkouts.
-- `BookstoreAuthEnvironment`, `BookstoreCatalogEnvironment`, and `BookstorePosEnvironment` guard `InitializeAsync` with `SemaphoreSlim` for thread-safe idempotent initialization.
+- **Asynchronous I/O (`async/await` + `CancellationToken` + `ConfigureAwait(false)`):** All EF Core database queries, transactions, schema initialization, and Auth/Staff/Catalog/POS/Inventory service calls run asynchronously so neither worker threads nor the WPF UI Dispatcher thread block on I/O.
+- **Background Periodic Polling (`PeriodicTimer` + `Task.Run` + `CancellationTokenSource`):** `LowStockMonitor` (`src/BookstorePOS.Application/Services/LowStockMonitor.cs`) spawns a single dedicated background polling loop via `Task.Run` driven by `.NET 8`'s non-overlapping `PeriodicTimer`. Lifecycle transitions (`Start`, `StopAsync`, `DisposeAsync`) are synchronized via `_lifecycleLock` to ensure `Start` and `StopAsync` are idempotent, `StopAsync` awaits full loop termination before returning, and no `AlertsUpdated` event can ever be raised after stop or disposal.
+- **Lock-Free Thread-Safe Snapshot Publication (`Volatile.Read` / `Volatile.Write`):** `LowStockMonitor` publishes low-stock scan results as an immutable `MonitorSnapshot(IReadOnlyList<LowStockAlertDto> Alerts, DateTime? LastCheckedAtUtc)` record stored via `Volatile.Write` and read via `Volatile.Read`, preventing torn reads and avoiding lock-reentrancy deadlocks when event subscribers inspect `LatestAlerts` or `LastCheckedAtUtc`.
+- **Cross-Thread WPF UI Marshaling (`Dispatcher.InvokeAsync`):** `MainViewModel` subscribes to `LowStockMonitor.AlertsUpdated` (invoked on thread-pool worker threads) and marshals updates to `LowStockAlertCount`, `LowStockBadgeText`, and `InventoryViewModel.LowStockAlerts` (`ObservableCollection`) back onto the WPF UI thread asynchronously via `_uiDispatcher.InvokeAsync(...)`, eliminating cross-thread `InvalidOperationException` crashes and avoiding shutdown deadlocks.
+- **Shared SQLite Write Serialization (`ConcurrentDictionary<string, SemaphoreSlim>`):** `SqliteWriteLockRegistry` (`src/BookstorePOS.Infrastructure/Persistence/SqliteWriteLockRegistry.cs`) coordinates per-DB-file `SemaphoreSlim(1, 1)` locks across both `EfPosOrderRepository` (POS sales) and `EfInventoryRepository` (stock-in receipts), combined with EF Core `Serializable` transactions and atomic `ExecuteUpdateAsync` stock updates ordered deterministically by `BookId`. This prevents `SQLITE_BUSY` contention, lost updates, and negative stock even when concurrent stock receipts and POS checkouts execute simultaneously under `Task.WhenAll`.
+- **Thread-Safe Initialization & UI Command Throttling:** All environment classes guard `InitializeAsync` with `SemaphoreSlim(1, 1)`, and `AsyncRelayCommand` prevents duplicate UI submissions via `IsBusy`.
 
 ## Challenges and Solutions
 - **Challenge 1 — SQLite file handle locking on Windows during test cleanup:** SQLite connection pooling can hold temporary `.db` files open after `DbContext` disposal.
@@ -112,31 +134,34 @@
 - **Challenge 4 — Upgrading legacy `FEAT-01`/`FEAT-02` local SQLite databases & Unicode case-insensitive search:** `EnsureCreatedAsync()` skips new tables when earlier tables already exist, and SQLite `LIKE` is ASCII-only case-insensitive.
   - **Solution:** Added idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` statements for all 5 tables in `BookstoreDatabaseInitializer` (verified by dedicated legacy-DB upgrade unit tests) and performed Unicode `StringComparison.OrdinalIgnoreCase` keyword filtering and sorting in service layers.
 - **Challenge 5 — Preventing overselling & SQLite `SQLITE_BUSY` under concurrent POS checkouts (`Task.WhenAll`):** Multiple concurrent cashiers buying the last copy of a book can race on read-then-write stock checks or trigger SQLite write-lock contention.
-  - **Solution:** Serialized atomic checkout transactions per normalized SQLite DB path via `ConcurrentDictionary<string, SemaphoreSlim>` inside `EfPosOrderRepository`, paired with EF Core `Serializable` transactions and conditional SQL stock deduction (`ExecuteUpdateAsync` checking `IsActive && StockQuantity >= qty`), verified by both Acceptance (`6` concurrent buyers for `2` copies) and cross-environment Unit concurrency tests.
+  - **Solution:** Extracted a shared `SqliteWriteLockRegistry` (`ConcurrentDictionary<string, SemaphoreSlim>`) used by both `EfPosOrderRepository` and `EfInventoryRepository`, paired with EF Core `Serializable` transactions and atomic SQL stock updates (`ExecuteUpdateAsync`), verified by Acceptance concurrency tests and mixed POS + Stock-In unit concurrency tests.
+- **Challenge 6 — Background low-stock polling lifecycle & WPF UI thread safety:** Background polling timers can leak tasks on logout/shutdown, emit stale events after `StopAsync()`, or throw cross-thread exceptions when mutating WPF `ObservableCollection`.
+  - **Solution:** Built `LowStockMonitor` with `PeriodicTimer` + `CancellationTokenSource` where `StopAsync()`/`DisposeAsync()` awaits loop exit before returning and checks `token.IsCancellationRequested` before publishing snapshots via `Volatile.Write`; `MainViewModel` marshals all `AlertsUpdated` UI mutations through `_uiDispatcher.InvokeAsync(...)` and unsubscribes/stops the monitor cleanly on logout and window close.
 
 ## Git Commit History
 - Branch `feat/FEAT-01-auth-staff` (`T-001` QA Acceptance Tests → `T-002` Dev Implementation → PR #2 merged).
 - Branch `feat/FEAT-02-books-categories` (`T-003` QA Acceptance Tests → `T-004` Dev Implementation → PR #3 merged).
-- Branch `feat/FEAT-03-pos-sales` (`T-005` QA Acceptance Tests → `T-006` Dev Implementation).
+- Branch `feat/FEAT-03-pos-sales` (`T-005` QA Acceptance Tests → `T-006` Dev Implementation → PR #4 merged).
+- Branch `feat/FEAT-04-inventory-alerts` (`T-007` QA Acceptance Tests → `T-008` Dev Implementation).
 - `[TODO: Bổ sung bằng chứng commit / PR đầy đủ của từng thành viên cuối Tuần 3]`
 
 ## Code Quality and Documentation
 - Clean build in `Release` configuration (`0 Warning(s)`, `0 Error(s)` across all 6 projects including `BookstorePOS.Wpf`).
 - Nullable reference types (`<Nullable>enable</Nullable>`) enabled across all projects.
-- Maker–Checker separation enforced: QA authored acceptance tests strictly from Spec/Contracts (`T-001`, `T-003`, `T-005`), Dev implemented production code without modifying acceptance tests (`T-002`, `T-004`, `T-006`).
+- Maker–Checker separation enforced: QA authored acceptance tests strictly from Spec/Contracts (`T-001`, `T-003`, `T-005`, `T-007`), Dev implemented production code without modifying acceptance tests (`T-002`, `T-004`, `T-006`, `T-008`).
 
 ## Testing Activities
 Verified on Release build (`dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test --configuration Release --no-build`):
 
 | Test Project | Scope | Passed | Failed | Skipped | Total |
 |---|---|---:|---:|---:|---:|
-| `tests/BookstorePOS.AcceptanceTests` | `FEAT-01` Auth & Staff (`54`, QA `T-001`) + `FEAT-02` Books & Categories (`65`, QA `T-003`) + `FEAT-03` POS Sales & Transactions (`44`, QA `T-005`) End-to-End on SQLite | **163** | 0 | 0 | **163** |
-| `tests/BookstorePOS.UnitTests` | `SystemHealthCheckerTests` (5) + `Pbkdf2PasswordHasherTests` (16) + `CatalogInfrastructureAndServiceTests` (4) + `PosInfrastructureAndServiceTests` (8) | **33** | 0 | 0 | **33** |
-| **Total Automated Tests** | **All xUnit Suites** | **196** | **0** | **0** | **196** |
+| `tests/BookstorePOS.AcceptanceTests` | `FEAT-01` Auth & Staff (`54`, QA `T-001`) + `FEAT-02` Books & Categories (`65`, QA `T-003`) + `FEAT-03` POS Sales (`44`, QA `T-005`) + `FEAT-04` Inventory & Low-Stock Monitor (`43`, QA `T-007`) End-to-End on SQLite | **206** | 0 | 0 | **206** |
+| `tests/BookstorePOS.UnitTests` | `SystemHealthCheckerTests` (5) + `Pbkdf2PasswordHasherTests` (16) + `CatalogInfrastructureAndServiceTests` (4) + `PosInfrastructureAndServiceTests` (8) + `InventoryInfrastructureAndMonitorTests` (5) | **38** | 0 | 0 | **38** |
+| **Total Automated Tests** | **All xUnit Suites** | **244** | **0** | **0** | **244** |
 
-- `[TODO: Ghi nhận kết quả kiểm thử thủ công giao diện WPF LoginWindow & MainWindow (Tab POS, Lịch sử Hóa đơn, Sách/Thể loại & Nhân viên) kèm ảnh chụp màn hình 3.1, 3.2 và 3.3]`
+- `[TODO: Ghi nhận kết quả kiểm thử thủ công giao diện WPF LoginWindow & MainWindow (Tab POS, Lịch sử Hóa đơn, Sách/Thể loại, Nhập kho & Cảnh báo, Nhân viên) kèm ảnh chụp màn hình 3.1, 3.2, 3.3 và 3.4]`
 
 ## Next Steps
-- Complete Reviewer sign-off and merge `feat/FEAT-03-pos-sales` into `main`.
-- Proceed to `FEAT-04` (Inventory Stock-In) and `FEAT-05` (AI Book Recommendation Assistant).
+- Complete Reviewer sign-off and merge `feat/FEAT-04-inventory-alerts` into `main`.
+- Proceed to `FEAT-05` (AI Book Recommendation Assistant via Gemini API with offline fallback).
 `[TODO: Cập nhật kế hoạch chuyển sang Pha Tích hợp AI & CI/CD cuối Tuần 3]`

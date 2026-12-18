@@ -1,4 +1,5 @@
 using BookstorePOS.Domain.Contracts.Inventory;
+using BookstorePOS.Infrastructure.Inventory;
 
 namespace BookstorePOS.Infrastructure;
 
@@ -6,6 +7,7 @@ public static class InventoryModuleFactory
 {
     public static IBookstoreInventoryEnvironment CreateForSqlite(string connectionString)
     {
-        throw new NotImplementedException("Implemented in T-008 by Dev.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        return new BookstoreInventoryEnvironment(connectionString);
     }
 }

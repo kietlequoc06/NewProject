@@ -1,4 +1,4 @@
-﻿<Window x:Class="BookstorePOS.Wpf.MainWindow"
+<Window x:Class="BookstorePOS.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:BookstorePOS.Wpf.Converters"
@@ -33,6 +33,19 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             VerticalAlignment="Center">
+                    <Button Command="{Binding OpenInventoryAlertsCommand}"
+                            Padding="12,6"
+                            Margin="0,0,16,0"
+                            Background="{Binding HasLowStockAlerts, Converter={StaticResource LowStockBackground}}"
+                            Foreground="{Binding HasLowStockAlerts, Converter={StaticResource LowStockForeground}}"
+                            BorderBrush="#E0A800"
+                            BorderThickness="1"
+                            FontWeight="Bold"
+                            Cursor="Hand"
+                            ToolTip="Cảnh báo tồn kho tự động cập nhật nền đa luồng. Nhấn để mở tab Nhập kho &amp; Cảnh báo.">
+                        <TextBlock Text="{Binding LowStockBadgeText}" />
+                    </Button>
+
                     <StackPanel Orientation="Vertical"
                                 Margin="0,0,16,0"
                                 VerticalAlignment="Center">
@@ -62,6 +75,7 @@
 
         <!-- Main Workspace Tabs -->
         <TabControl Margin="16"
+                    SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
                     Background="White"
                     BorderBrush="#DCE1E7">
             <!-- Tab 1: POS Sales Counter (Admin & Cashier) -->
@@ -1188,7 +1202,557 @@
                 </Grid>
             </TabItem>
 
-            <!-- Tab 2: Staff Management (Admin ONLY) -->
+            <!-- Tab 4: Inventory & Low-Stock Alerts (Alerts: Admin & Cashier; Stock Receipts: Admin ONLY) -->
+            <TabItem Header="Nhập kho &amp; Cảnh báo" Padding="14,8">
+                <Grid Margin="16" DataContext="{Binding Inventory}">
+                    <Grid.Resources>
+                        <converters:BindingProxy x:Key="InventoryProxy" Data="{Binding}" />
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Status & Error Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <TabControl Grid.Row="1"
+                                Background="White"
+                                BorderBrush="#DCE1E7">
+                        <!-- Inner Tab 1: Low-Stock Alerts & Create Stock Receipt -->
+                        <TabItem Header="Cảnh báo Sắp hết hàng &amp; Lập Phiếu nhập" Padding="12,6">
+                            <Grid Margin="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left: Real-time Low Stock Alerts (Admin & Cashier) -->
+                                <DockPanel Grid.Column="0">
+                                    <Border DockPanel.Dock="Top"
+                                            Background="#FFF8E1"
+                                            BorderBrush="#FFE082"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="12"
+                                            Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Danh sách Sách sắp hết hàng (Giám sát nền đa luồng)"
+                                                           FontSize="15"
+                                                           FontWeight="Bold"
+                                                           Foreground="#E65100" />
+                                                <TextBlock Text="{Binding AlertSummaryText}"
+                                                           FontSize="12"
+                                                           Foreground="#4E342E"
+                                                           Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding LastCheckedDisplay}"
+                                                           FontSize="11"
+                                                           Foreground="#6D4C41"
+                                                           Margin="0,2,0,0" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="1"
+                                                    Content="Quét lại ngay"
+                                                    Command="{Binding RefreshAlertsCommand}"
+                                                    VerticalAlignment="Center"
+                                                    Height="34"
+                                                    Padding="14,0"
+                                                    Background="#1E3A5F"
+                                                    Foreground="White"
+                                                    FontWeight="SemiBold"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand" />
+                                        </Grid>
+                                    </Border>
+
+                                    <DataGrid ItemsSource="{Binding LowStockAlerts}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              CanUserDeleteRows="False"
+                                              SelectionMode="Single"
+                                              HeadersVisibility="Column"
+                                              GridLinesVisibility="Horizontal"
+                                              RowHeight="36"
+                                              BorderBrush="#DCE1E7">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="ISBN"
+                                                                Binding="{Binding Isbn}"
+                                                                Width="120" />
+                                            <DataGridTextColumn Header="Tên sách"
+                                                                Binding="{Binding Title}"
+                                                                Width="*" />
+                                            <DataGridTextColumn Header="Thể loại"
+                                                                Binding="{Binding CategoryName}"
+                                                                Width="120" />
+                                            <DataGridTextColumn Header="Tồn"
+                                                                Binding="{Binding StockQuantity}"
+                                                                Width="52" />
+                                            <DataGridTextColumn Header="Ngưỡng"
+                                                                Binding="{Binding LowStockThreshold}"
+                                                                Width="68" />
+                                            <DataGridTextColumn Header="Thiếu"
+                                                                Binding="{Binding Deficit}"
+                                                                Width="58" />
+                                            <DataGridTemplateColumn Header="Nhập nhanh"
+                                                                    Width="92"
+                                                                    Visibility="{Binding Data.IsAdmin, Source={StaticResource InventoryProxy}, Converter={StaticResource BoolToVis}}">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="+ Nhập"
+                                                                Command="{Binding DataContext.Inventory.QuickSelectAlertBookCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Padding="8,3"
+                                                                Margin="3"
+                                                                Background="#E8F5E9"
+                                                                Foreground="#1B5E20"
+                                                                FontWeight="SemiBold"
+                                                                BorderBrush="#81C784"
+                                                                Cursor="Hand" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+
+                                <!-- Right: Create Stock Receipt Form (Admin ONLY) -->
+                                <Border Grid.Column="1"
+                                        Width="470"
+                                        Margin="16,0,0,0"
+                                        Background="#F8FAFC"
+                                        BorderBrush="#DCE1E7"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="12"
+                                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Lập Phiếu nhập kho mới (Admin)"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"
+                                                       Foreground="#1E3A5F"
+                                                       VerticalAlignment="Center" />
+
+                                            <Button Grid.Column="1"
+                                                    Content="Xóa nháp"
+                                                    Command="{Binding ClearDraftCommand}"
+                                                    Padding="10,4"
+                                                    Background="#ECEFF1"
+                                                    Foreground="#37474F"
+                                                    BorderBrush="#CFD8DC"
+                                                    Cursor="Hand" />
+                                        </Grid>
+
+                                        <!-- Supplier, Notes & Add Line Inputs -->
+                                        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                                            <TextBlock Text="Nhà cung cấp (2–150 ký tự)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding SupplierName, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,6" />
+
+                                            <TextBlock Text="Ghi chú (tùy chọn)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Chọn sách nhập kho"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <ComboBox ItemsSource="{Binding AvailableBooks}"
+                                                      SelectedItem="{Binding SelectedImportBook}"
+                                                      DisplayMemberPath="DisplayLabel"
+                                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                      Padding="6,5"
+                                                      Margin="0,0,0,6" />
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="0.9*" />
+                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="1.2*" />
+                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Số lượng"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,0,0,3" />
+                                                    <TextBox Text="{Binding ItemQuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                             Padding="6,5" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Giá vốn (VNĐ)"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,0,0,3" />
+                                                    <TextBox Text="{Binding ItemUnitCostText, UpdateSourceTrigger=PropertyChanged}"
+                                                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                             Padding="6,5" />
+                                                </StackPanel>
+
+                                                <Button Grid.Column="4"
+                                                        Content="+ Thêm dòng"
+                                                        Command="{Binding AddDraftItemCommand}"
+                                                        VerticalAlignment="Bottom"
+                                                        Height="30"
+                                                        Padding="12,0"
+                                                        Background="#1E3A5F"
+                                                        Foreground="White"
+                                                        FontWeight="SemiBold"
+                                                        BorderThickness="0"
+                                                        Cursor="Hand" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- Draft Items Grid -->
+                                        <DataGrid Grid.Row="2"
+                                                  ItemsSource="{Binding DraftItems}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  SelectionMode="Single"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowHeight="32"
+                                                  BorderBrush="#DCE1E7"
+                                                  Margin="0,0,0,8">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Tên sách"
+                                                                    Binding="{Binding Title}"
+                                                                    Width="*" />
+                                                <DataGridTextColumn Header="SL"
+                                                                    Binding="{Binding Quantity}"
+                                                                    Width="44" />
+                                                <DataGridTextColumn Header="Giá vốn"
+                                                                    Binding="{Binding UnitCost, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="84" />
+                                                <DataGridTextColumn Header="Thành tiền"
+                                                                    Binding="{Binding LineTotal, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="92" />
+                                                <DataGridTemplateColumn Header="" Width="40">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Button Content="X"
+                                                                    Command="{Binding DataContext.Inventory.RemoveDraftItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Width="22"
+                                                                    Height="22"
+                                                                    Padding="0"
+                                                                    Background="#FDECEA"
+                                                                    Foreground="#B71C1C"
+                                                                    FontWeight="Bold"
+                                                                    BorderBrush="#F5C6CB"
+                                                                    Cursor="Hand" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+
+                                        <!-- Draft Summary & Submit -->
+                                        <StackPanel Grid.Row="3">
+                                            <Border Background="White"
+                                                    BorderBrush="#DCE1E7"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="10,8"
+                                                    Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+
+                                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tổng số lượng nhập:" Foreground="#455A64" />
+                                                    <TextBlock Grid.Row="0" Grid.Column="1" FontWeight="SemiBold">
+                                                        <Run Text="{Binding DraftTotalQuantity, Mode=OneWay}" /><Run Text=" cuốn" />
+                                                    </TextBlock>
+
+                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Tổng tiền vốn:" FontSize="14" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DraftTotalCost, Converter={StaticResource CurrencyVnd}}" FontSize="15" FontWeight="Bold" Foreground="#1B5E20" Margin="0,4,0,0" />
+                                                </Grid>
+                                            </Border>
+
+                                            <Button Content="Xác nhận Lập Phiếu nhập kho"
+                                                    Command="{Binding SubmitStockReceiptCommand}"
+                                                    Height="38"
+                                                    Background="#1B5E20"
+                                                    Foreground="White"
+                                                    FontSize="14"
+                                                    FontWeight="Bold"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </TabItem>
+
+                        <!-- Inner Tab 2: Stock Receipt History (Admin ONLY) -->
+                        <TabItem Header="Lịch sử Phiếu nhập kho"
+                                 Padding="12,6"
+                                 Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                            <Grid Margin="12">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Receipt Filter Bar -->
+                                <Border Grid.Row="0"
+                                        Background="#F8FAFC"
+                                        BorderBrush="#DCE1E7"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10"
+                                        Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Mã phiếu nhập" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding FilterReceiptCodeKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Nhà cung cấp" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding FilterSupplierKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Từ ngày" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                            <DatePicker SelectedDate="{Binding FilterFromDate}"
+                                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="6">
+                                            <TextBlock Text="Đến ngày" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                            <DatePicker SelectedDate="{Binding FilterToDate}"
+                                                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                                        </StackPanel>
+
+                                        <Button Grid.Column="8"
+                                                Content="Tra cứu"
+                                                Command="{Binding SearchReceiptsCommand}"
+                                                VerticalAlignment="Bottom"
+                                                Height="32"
+                                                Padding="14,0"
+                                                Background="#1E3A5F"
+                                                Foreground="White"
+                                                FontWeight="SemiBold"
+                                                BorderThickness="0"
+                                                Cursor="Hand" />
+
+                                        <Button Grid.Column="10"
+                                                Content="Đặt lại"
+                                                Command="{Binding ResetReceiptFilterCommand}"
+                                                VerticalAlignment="Bottom"
+                                                Height="32"
+                                                Padding="10,0"
+                                                Background="#ECEFF1"
+                                                Foreground="#263238"
+                                                BorderBrush="#CFD8DC"
+                                                Cursor="Hand" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Receipts List + Selected Receipt Detail -->
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.45*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="1*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <DockPanel Grid.Column="0">
+                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Danh sách Phiếu nhập kho"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"
+                                                       Foreground="#1E3A5F" />
+
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding ReceiptHistorySummaryText}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#37474F"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <DataGrid ItemsSource="{Binding StockReceipts}"
+                                                  SelectedItem="{Binding SelectedReceipt}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  SelectionMode="Single"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowHeight="36"
+                                                  BorderBrush="#DCE1E7">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Mã phiếu"
+                                                                    Binding="{Binding ReceiptCode}"
+                                                                    Width="150" />
+                                                <DataGridTextColumn Header="Thời gian"
+                                                                    Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocalDateTime}}"
+                                                                    Width="135" />
+                                                <DataGridTextColumn Header="Nhà cung cấp"
+                                                                    Binding="{Binding SupplierName}"
+                                                                    Width="*" />
+                                                <DataGridTextColumn Header="Người lập"
+                                                                    Binding="{Binding StaffName}"
+                                                                    Width="125" />
+                                                <DataGridTextColumn Header="Tổng tiền vốn"
+                                                                    Binding="{Binding TotalCost, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="115" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </DockPanel>
+
+                                    <Border Grid.Column="2"
+                                            Background="#F8FAFC"
+                                            BorderBrush="#DCE1E7"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="12">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top"
+                                                       Text="Chi tiết Phiếu nhập (Snapshot)"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"
+                                                       Foreground="#1E3A5F"
+                                                       Margin="0,0,0,8" />
+
+                                            <TextBlock DockPanel.Dock="Top"
+                                                       Text="{Binding SelectedReceipt.Notes}"
+                                                       FontSize="12"
+                                                       Foreground="#546E7A"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,0,0,8"
+                                                       Visibility="{Binding SelectedReceipt.Notes, Converter={StaticResource StringNotEmptyToVis}}" />
+
+                                            <DataGrid ItemsSource="{Binding SelectedReceiptItems}"
+                                                      AutoGenerateColumns="False"
+                                                      IsReadOnly="True"
+                                                      CanUserAddRows="False"
+                                                      CanUserDeleteRows="False"
+                                                      SelectionMode="Single"
+                                                      HeadersVisibility="Column"
+                                                      GridLinesVisibility="Horizontal"
+                                                      RowHeight="34"
+                                                      BorderBrush="#DCE1E7">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="ISBN"
+                                                                        Binding="{Binding Isbn}"
+                                                                        Width="105" />
+                                                    <DataGridTextColumn Header="Tên sách"
+                                                                        Binding="{Binding Title}"
+                                                                        Width="*" />
+                                                    <DataGridTextColumn Header="SL"
+                                                                        Binding="{Binding Quantity}"
+                                                                        Width="44" />
+                                                    <DataGridTextColumn Header="Giá vốn"
+                                                                        Binding="{Binding UnitCost, Converter={StaticResource CurrencyVnd}}"
+                                                                        Width="86" />
+                                                    <DataGridTextColumn Header="Thành tiền"
+                                                                        Binding="{Binding LineTotal, Converter={StaticResource CurrencyVnd}}"
+                                                                        Width="94" />
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 5: Staff Management (Admin ONLY) -->
             <TabItem Header="Quản lý Nhân viên"
                      Padding="14,8"
                      Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">

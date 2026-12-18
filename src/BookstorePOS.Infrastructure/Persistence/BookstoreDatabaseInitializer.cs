@@ -125,6 +125,55 @@ internal static class BookstoreDatabaseInitializer
         """
         CREATE INDEX IF NOT EXISTS "IX_SaleOrderItems_BookId"
             ON "SaleOrderItems" ("BookId");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "StockReceipts" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_StockReceipts" PRIMARY KEY AUTOINCREMENT,
+            "ReceiptCode" TEXT NOT NULL,
+            "StaffId" INTEGER NOT NULL,
+            "SupplierName" TEXT NOT NULL,
+            "Notes" TEXT NULL,
+            "TotalCost" TEXT NOT NULL,
+            "CreatedAtUtc" TEXT NOT NULL,
+            CONSTRAINT "FK_StockReceipts_StaffAccounts_StaffId"
+                FOREIGN KEY ("StaffId") REFERENCES "StaffAccounts" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_StockReceipts_ReceiptCode"
+            ON "StockReceipts" ("ReceiptCode");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_StockReceipts_StaffId"
+            ON "StockReceipts" ("StaffId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_StockReceipts_CreatedAtUtc"
+            ON "StockReceipts" ("CreatedAtUtc");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "StockReceiptItems" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_StockReceiptItems" PRIMARY KEY AUTOINCREMENT,
+            "StockReceiptId" INTEGER NOT NULL,
+            "BookId" INTEGER NOT NULL,
+            "BookIsbnSnapshot" TEXT NOT NULL,
+            "BookTitleSnapshot" TEXT NOT NULL,
+            "Quantity" INTEGER NOT NULL,
+            "UnitCost" TEXT NOT NULL,
+            "LineTotal" TEXT NOT NULL,
+            CONSTRAINT "FK_StockReceiptItems_StockReceipts_StockReceiptId"
+                FOREIGN KEY ("StockReceiptId") REFERENCES "StockReceipts" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_StockReceiptItems_Books_BookId"
+                FOREIGN KEY ("BookId") REFERENCES "Books" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_StockReceiptItems_StockReceiptId"
+            ON "StockReceiptItems" ("StockReceiptId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_StockReceiptItems_BookId"
+            ON "StockReceiptItems" ("BookId");
         """
     ];
 
@@ -143,7 +192,7 @@ internal static class BookstoreDatabaseInitializer
         await using var context = new BookstoreDbContext(dbContextOptions);
         await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 
-        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01/FEAT-02 SQLite database
+        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01..03 SQLite database
         // where EnsureCreatedAsync returns false because earlier tables already exist.
         foreach (var statement in IdempotentSchemaStatements)
         {

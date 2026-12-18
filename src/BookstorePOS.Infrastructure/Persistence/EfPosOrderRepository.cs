@@ -1,11 +1,9 @@
-using System.Collections.Concurrent;
 using System.Data;
 using System.Security.Cryptography;
 using BookstorePOS.Application.Abstractions;
 using BookstorePOS.Application.Services;
 using BookstorePOS.Domain.Contracts.Common;
 using BookstorePOS.Domain.Entities;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookstorePOS.Infrastructure.Persistence;
@@ -13,8 +11,6 @@ namespace BookstorePOS.Infrastructure.Persistence;
 public sealed class EfPosOrderRepository : IPosOrderRepository
 {
     private const int MaxOrderCodeAttempts = 8;
-
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> DatabaseWriteLocks = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly DbContextOptions<BookstoreDbContext> _dbContextOptions;
     private readonly SemaphoreSlim _writeLock;
@@ -26,8 +22,7 @@ public sealed class EfPosOrderRepository : IPosOrderRepository
         _dbContextOptions = dbContextOptions ?? throw new ArgumentNullException(nameof(dbContextOptions));
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        var lockKey = ResolveLockKey(connectionString);
-        _writeLock = DatabaseWriteLocks.GetOrAdd(lockKey, _ => new SemaphoreSlim(1, 1));
+        _writeLock = SqliteWriteLockRegistry.GetLock(connectionString);
     }
 
     public async Task<OperationResult<SaleOrder>> CreateOrderAtomicAsync(
@@ -257,24 +252,5 @@ public sealed class EfPosOrderRepository : IPosOrderRepository
         }
 
         return $"INV-{dateSegment}-{Guid.NewGuid():N}"[..23].ToUpperInvariant();
-    }
-
-    private static string ResolveLockKey(string connectionString)
-    {
-        try
-        {
-            var builder = new SqliteConnectionStringBuilder(connectionString);
-            if (!string.IsNullOrWhiteSpace(builder.DataSource) &&
-                !string.Equals(builder.DataSource, ":memory:", StringComparison.OrdinalIgnoreCase))
-            {
-                return Path.GetFullPath(builder.DataSource);
-            }
-        }
-        catch (ArgumentException)
-        {
-            // Fallback to raw connection string when parsing fails.
-        }
-
-        return connectionString.Trim();
     }
 }

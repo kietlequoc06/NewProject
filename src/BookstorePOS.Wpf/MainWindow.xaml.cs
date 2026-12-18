@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using BookstorePOS.Wpf.ViewModels;
 using BookstorePOS.Wpf.Views;
@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         _viewModel.NewStaffFormCleared -= OnNewStaffFormCleared;
         _viewModel.ReceiptRequested -= OnReceiptRequested;
         Loaded -= MainWindow_OnLoaded;
+        _ = _viewModel.ShutdownMonitorAsync();
         base.OnClosed(e);
     }
 }

@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Windows.Threading;
 using BookstorePOS.Domain.Contracts.Auth;
 using BookstorePOS.Domain.Contracts.Catalog;
+using BookstorePOS.Domain.Contracts.Inventory;
 using BookstorePOS.Domain.Contracts.Pos;
 using BookstorePOS.Domain.Enums;
 using BookstorePOS.Wpf.Commands;
@@ -9,17 +11,26 @@ namespace BookstorePOS.Wpf.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
+    private const int InventoryTabIndex = 3;
+    private static readonly TimeSpan BackgroundMonitorInterval = TimeSpan.FromSeconds(30);
+
     private readonly IAuthService _authService;
     private readonly IStaffService _staffService;
+    private readonly ILowStockMonitor _lowStockMonitor;
+    private readonly Dispatcher _uiDispatcher;
 
     private StaffDto? _selectedStaff;
     private string _newUsername = string.Empty;
     private string _newPassword = string.Empty;
     private string _newFullName = string.Empty;
     private UserRole _newRole = UserRole.Cashier;
+    private int _selectedTabIndex;
+    private int _lowStockAlertCount;
+    private string _lowStockBadgeText = "Sắp hết hàng (0)";
     private string? _statusMessage;
     private string? _errorMessage;
     private bool _isBusy;
+    private bool _monitorSubscribed;
 
     public MainViewModel(
         AuthSession currentSession,
@@ -27,7 +38,10 @@ public sealed class MainViewModel : ViewModelBase
         IStaffService staffService,
         ICategoryService categoryService,
         IBookService bookService,
-        IPosOrderService posOrderService)
+        IPosOrderService posOrderService,
+        IInventoryService inventoryService,
+        ILowStockMonitor lowStockMonitor,
+        Dispatcher? uiDispatcher = null)
     {
         CurrentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
@@ -35,15 +49,20 @@ public sealed class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(categoryService);
         ArgumentNullException.ThrowIfNull(bookService);
         ArgumentNullException.ThrowIfNull(posOrderService);
+        ArgumentNullException.ThrowIfNull(inventoryService);
+        _lowStockMonitor = lowStockMonitor ?? throw new ArgumentNullException(nameof(lowStockMonitor));
+        _uiDispatcher = uiDispatcher ?? System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         IsAdmin = _authService.HasPermission(currentSession, UserRole.Admin);
         Catalog = new CatalogViewModel(currentSession, authService, categoryService, bookService);
         Pos = new PosViewModel(currentSession, bookService, posOrderService);
         OrderHistory = new OrderHistoryViewModel(currentSession, authService, posOrderService);
+        Inventory = new InventoryViewModel(currentSession, authService, bookService, inventoryService, lowStockMonitor);
 
         Pos.OrderCompletedAsync += OnPosOrderCompletedAsync;
         OrderHistory.ReceiptReady += (orderCode, receiptText) => ReceiptRequested?.Invoke(orderCode, receiptText);
-        Catalog.CatalogChangedAsync += () => Pos.RefreshBooksAsync();
+        Catalog.CatalogChangedAsync += OnCatalogChangedAsync;
+        Inventory.StockReceiptCompletedAsync += OnStockReceiptCompletedAsync;
 
         AvailableRoles = [UserRole.Cashier, UserRole.Admin];
         StaffList = new ObservableCollection<StaffDto>();
@@ -63,6 +82,7 @@ public sealed class MainViewModel : ViewModelBase
             param => IsAdmin && !IsBusy && (param is StaffDto || SelectedStaff is not null),
             ex => ErrorMessage = $"Lỗi khi cập nhật trạng thái nhân viên: {ex.Message}");
 
+        OpenInventoryAlertsCommand = new RelayCommand(_ => SelectedTabIndex = InventoryTabIndex);
         LogoutCommand = new RelayCommand(_ => LogoutRequested?.Invoke());
     }
 
@@ -78,6 +98,34 @@ public sealed class MainViewModel : ViewModelBase
     public CatalogViewModel Catalog { get; }
     public PosViewModel Pos { get; }
     public OrderHistoryViewModel OrderHistory { get; }
+    public InventoryViewModel Inventory { get; }
+
+    public int SelectedTabIndex
+    {
+        get => _selectedTabIndex;
+        set => SetProperty(ref _selectedTabIndex, value);
+    }
+
+    public int LowStockAlertCount
+    {
+        get => _lowStockAlertCount;
+        private set
+        {
+            if (SetProperty(ref _lowStockAlertCount, value))
+            {
+                OnPropertyChanged(nameof(HasLowStockAlerts));
+                LowStockBadgeText = $"Sắp hết hàng ({value})";
+            }
+        }
+    }
+
+    public bool HasLowStockAlerts => LowStockAlertCount > 0;
+
+    public string LowStockBadgeText
+    {
+        get => _lowStockBadgeText;
+        private set => SetProperty(ref _lowStockBadgeText, value);
+    }
 
     public string CurrentRoleDisplay => CurrentSession.Role switch
     {
@@ -87,8 +135,8 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     public string RoleSummaryText => IsAdmin
-        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, quản lý Nhân viên và vận hành quầy POS."
-        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu & tìm kiếm nhanh Sách theo ISBN/Tên/Tác giả/Thể loại và vận hành quầy POS; các khu vực quản trị bị ẩn.";
+        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, Nhập kho, quản lý Nhân viên và vận hành quầy POS."
+        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu Sách, theo dõi cảnh báo sắp hết hàng và vận hành quầy POS; các khu vực quản trị bị ẩn.";
 
     public IReadOnlyList<UserRole> AvailableRoles { get; }
     public ObservableCollection<StaffDto> StaffList { get; }
@@ -158,25 +206,85 @@ public sealed class MainViewModel : ViewModelBase
     public AsyncRelayCommand LoadStaffCommand { get; }
     public AsyncRelayCommand CreateStaffCommand { get; }
     public AsyncRelayCommand ToggleStaffActiveCommand { get; }
+    public RelayCommand OpenInventoryAlertsCommand { get; }
     public RelayCommand LogoutCommand { get; }
 
     public async Task InitializeAsync()
     {
+        if (!_monitorSubscribed)
+        {
+            _lowStockMonitor.AlertsUpdated += OnLowStockAlertsUpdated;
+            _monitorSubscribed = true;
+        }
+
         await Catalog.InitializeAsync();
         await Pos.InitializeAsync();
         await OrderHistory.InitializeAsync();
+        await Inventory.InitializeAsync();
 
         if (IsAdmin)
         {
             await LoadStaffAsync();
         }
+
+        _lowStockMonitor.Start(BackgroundMonitorInterval);
+    }
+
+    public async Task ShutdownMonitorAsync()
+    {
+        if (_monitorSubscribed)
+        {
+            _lowStockMonitor.AlertsUpdated -= OnLowStockAlertsUpdated;
+            _monitorSubscribed = false;
+        }
+
+        await _lowStockMonitor.StopAsync();
+    }
+
+    private void OnLowStockAlertsUpdated(object? sender, IReadOnlyList<LowStockAlertDto> alerts)
+    {
+        var lastCheckedAtUtc = _lowStockMonitor.LastCheckedAtUtc;
+
+        if (_uiDispatcher.HasShutdownStarted || _uiDispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+
+        _ = _uiDispatcher.InvokeAsync(() =>
+        {
+            LowStockAlertCount = alerts.Count;
+            Inventory.ApplyMonitorSnapshot(alerts, lastCheckedAtUtc);
+        });
     }
 
     private async Task OnPosOrderCompletedAsync(SaleOrderDto order, string receiptText)
     {
         await Catalog.RefreshBooksAfterSaleAsync();
         await OrderHistory.LoadOrdersAsync();
+        if (IsAdmin)
+        {
+            await Inventory.RefreshBooksAsync();
+        }
+
+        await _lowStockMonitor.RefreshNowAsync();
         ReceiptRequested?.Invoke(order.OrderCode, receiptText);
+    }
+
+    private async Task OnCatalogChangedAsync()
+    {
+        await Pos.RefreshBooksAsync();
+        if (IsAdmin)
+        {
+            await Inventory.RefreshBooksAsync();
+        }
+
+        await _lowStockMonitor.RefreshNowAsync();
+    }
+
+    private async Task OnStockReceiptCompletedAsync()
+    {
+        await Catalog.RefreshBooksAfterSaleAsync();
+        await Pos.RefreshBooksAsync();
     }
 
     private async Task LoadStaffAsync()
