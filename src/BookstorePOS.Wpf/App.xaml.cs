@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using BookstorePOS.Domain.Contracts.Auth;
+using BookstorePOS.Domain.Contracts.Catalog;
 using BookstorePOS.Infrastructure;
 using BookstorePOS.Wpf.ViewModels;
 using BookstorePOS.Wpf.Views;
@@ -9,7 +10,7 @@ namespace BookstorePOS.Wpf;
 
 public partial class App : System.Windows.Application
 {
-    private IBookstoreAuthEnvironment? _authEnvironment;
+    private IBookstoreCatalogEnvironment? _catalogEnvironment;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -22,8 +23,8 @@ public partial class App : System.Windows.Application
                 "BookstorePOS");
             var dbPath = Path.Combine(dbDirectory, "bookstore_pos.db");
 
-            _authEnvironment = AuthModuleFactory.CreateForSqlite($"Data Source={dbPath}");
-            await _authEnvironment.InitializeAsync();
+            _catalogEnvironment = CatalogModuleFactory.CreateForSqlite($"Data Source={dbPath}");
+            await _catalogEnvironment.InitializeAsync();
 
             ShowLoginFlow();
         }
@@ -40,13 +41,13 @@ public partial class App : System.Windows.Application
 
     private void ShowLoginFlow()
     {
-        if (_authEnvironment is null)
+        if (_catalogEnvironment is null)
         {
             Shutdown(-1);
             return;
         }
 
-        var loginViewModel = new LoginViewModel(_authEnvironment.AuthService);
+        var loginViewModel = new LoginViewModel(_catalogEnvironment.AuthService);
         var loginWindow = new LoginWindow(loginViewModel);
         MainWindow = loginWindow;
 
@@ -63,7 +64,7 @@ public partial class App : System.Windows.Application
 
     private void ShowMainWindow(AuthSession session)
     {
-        if (_authEnvironment is null)
+        if (_catalogEnvironment is null)
         {
             Shutdown(-1);
             return;
@@ -71,8 +72,10 @@ public partial class App : System.Windows.Application
 
         var mainViewModel = new MainViewModel(
             session,
-            _authEnvironment.AuthService,
-            _authEnvironment.StaffService);
+            _catalogEnvironment.AuthService,
+            _catalogEnvironment.StaffService,
+            _catalogEnvironment.CategoryService,
+            _catalogEnvironment.BookService);
 
         var mainWindow = new MainWindow(mainViewModel);
         var logoutRequested = false;
@@ -101,10 +104,10 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (_authEnvironment is not null)
+        if (_catalogEnvironment is not null)
         {
-            _authEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            _authEnvironment = null;
+            _catalogEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            _catalogEnvironment = null;
         }
 
         base.OnExit(e);

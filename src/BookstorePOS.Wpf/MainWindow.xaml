@@ -1,11 +1,12 @@
 ﻿<Window x:Class="BookstorePOS.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:BookstorePOS.Wpf.Converters"
         Title="BookstorePOS — Hệ thống Quản lý Nhà sách tại Quầy"
-        Width="1024"
-        Height="680"
-        MinWidth="860"
-        MinHeight="560"
+        Width="1220"
+        Height="740"
+        MinWidth="980"
+        MinHeight="620"
         WindowStartupLocation="CenterScreen"
         Background="#F4F6F9">
     <DockPanel>
@@ -103,13 +104,504 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="Các phân hệ nghiệp vụ sắp triển khai: Quản lý Sách (FEAT-02), Bán hàng POS (FEAT-03), Nhập kho (FEAT-04), Trợ lý AI gợi ý sách (FEAT-05)."
+                        <TextBlock Text="Các phân hệ đã hoàn thiện: Đăng nhập &amp; Nhân viên (FEAT-01), Sách &amp; Thể loại + Tìm kiếm nhanh (FEAT-02). Sắp triển khai: Bán hàng POS (FEAT-03), Nhập kho (FEAT-04), Trợ lý AI gợi ý sách (FEAT-05)."
                                    FontSize="13"
                                    Foreground="#607D8B"
                                    TextWrapping="Wrap"
                                    Margin="0,18,0,0" />
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: Books & Categories (Admin: Full CRUD, Cashier: Search & Lookup) -->
+            <TabItem Header="Sách &amp; Thể loại" Padding="14,8">
+                <Grid Margin="16" DataContext="{Binding Catalog}">
+                    <Grid.Resources>
+                        <converters:BindingProxy x:Key="CatalogProxy" Data="{Binding}" />
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Status & Error Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Quick Counter Search & Filter Bar (Admin & Cashier) -->
+                    <Border Grid.Row="1"
+                            Background="#F8FAFC"
+                            BorderBrush="#DCE1E7"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="210" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tìm nhanh (ISBN / Tên sách / Tác giả)"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <TextBox Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                         Padding="8,6">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding SearchBooksCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Lọc theo Thể loại"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding CategoryFilterOptions}"
+                                          SelectedItem="{Binding SelectedCategoryFilter}"
+                                          DisplayMemberPath="DisplayName"
+                                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                          Padding="8,6" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Margin="0,0,0,4">
+                                <CheckBox Content="Chỉ hiện sách sắp hết hàng"
+                                          IsChecked="{Binding LowStockOnly}"
+                                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                          FontWeight="SemiBold"
+                                          Foreground="#B71C1C"
+                                          Margin="0,0,0,4" />
+                                <CheckBox Content="Hiện cả sách ngừng kinh doanh"
+                                          IsChecked="{Binding IncludeInactiveBooks}"
+                                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                          Foreground="#455A64" />
+                            </StackPanel>
+
+                            <Button Grid.Column="6"
+                                    Content="Tìm kiếm"
+                                    Command="{Binding SearchBooksCommand}"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="16,0"
+                                    Background="#1E3A5F"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    BorderThickness="0"
+                                    Cursor="Hand" />
+
+                            <StackPanel Grid.Column="8"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Bottom">
+                                <Button Content="Đặt lại"
+                                        Command="{Binding ResetFilterCommand}"
+                                        Height="34"
+                                        Padding="12,0"
+                                        Margin="0,0,8,0"
+                                        Background="#ECEFF1"
+                                        Foreground="#263238"
+                                        BorderBrush="#CFD8DC"
+                                        Cursor="Hand" />
+                                <Button Content="Tải lại"
+                                        Command="{Binding RefreshAllCommand}"
+                                        Height="34"
+                                        Padding="12,0"
+                                        Background="#ECEFF1"
+                                        Foreground="#263238"
+                                        BorderBrush="#CFD8DC"
+                                        Cursor="Hand" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Catalog Content: Books Grid + Admin Side Panel -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Books DataGrid -->
+                        <DockPanel Grid.Column="0">
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="Danh mục Sách tại Quầy"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Foreground="#1E3A5F"
+                                           VerticalAlignment="Center" />
+
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding CatalogSummaryText}"
+                                           FontSize="12"
+                                           Foreground="#546E7A"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <DataGrid ItemsSource="{Binding Books}"
+                                      SelectedItem="{Binding SelectedBook}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      RowHeight="36"
+                                      BorderBrush="#DCE1E7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ISBN"
+                                                        Binding="{Binding Isbn}"
+                                                        Width="125" />
+                                    <DataGridTextColumn Header="Tên sách"
+                                                        Binding="{Binding Title}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Tác giả"
+                                                        Binding="{Binding Author}"
+                                                        Width="140" />
+                                    <DataGridTextColumn Header="Thể loại"
+                                                        Binding="{Binding CategoryName}"
+                                                        Width="115" />
+                                    <DataGridTextColumn Header="Đơn giá"
+                                                        Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
+                                                        Width="100" />
+                                    <DataGridTextColumn Header="Tồn"
+                                                        Binding="{Binding StockQuantity}"
+                                                        Width="55" />
+                                    <DataGridTemplateColumn Header="Cảnh báo tồn" Width="95">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding IsLowStock, Converter={StaticResource LowStockBackground}}"
+                                                        CornerRadius="4"
+                                                        Padding="6,2"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding IsLowStock, Converter={StaticResource LowStockText}}"
+                                                               Foreground="{Binding IsLowStock, Converter={StaticResource LowStockForeground}}"
+                                                               FontWeight="SemiBold"
+                                                               FontSize="11" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Trạng thái"
+                                                        Binding="{Binding IsActive, Converter={StaticResource BookActiveStatusText}}"
+                                                        Width="80" />
+                                    <DataGridTemplateColumn Header="Thao tác"
+                                                            Width="145"
+                                                            Visibility="{Binding Data.IsAdmin, Source={StaticResource CatalogProxy}, Converter={StaticResource BoolToVis}}">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="Sửa"
+                                                            Command="{Binding DataContext.Catalog.EditBookCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Padding="8,3"
+                                                            Margin="2,0,4,0"
+                                                            Background="#E3F2FD"
+                                                            Foreground="#1565C0"
+                                                            FontWeight="SemiBold"
+                                                            BorderBrush="#90CAF9"
+                                                            Cursor="Hand" />
+                                                    <Button Content="{Binding IsActive, Converter={StaticResource BookActiveActionText}}"
+                                                            Command="{Binding DataContext.Catalog.ToggleBookActiveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Padding="8,3"
+                                                            Margin="0,0,2,0"
+                                                            Background="#ECEFF1"
+                                                            Foreground="#1E3A5F"
+                                                            FontWeight="SemiBold"
+                                                            BorderBrush="#B0BEC5"
+                                                            Cursor="Hand" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+
+                        <!-- Admin Management Side Panel (Hidden for Cashier) -->
+                        <Border Grid.Column="1"
+                                Width="370"
+                                Margin="16,0,0,0"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10"
+                                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                            <TabControl Background="White" BorderBrush="#DCE1E7">
+                                <!-- Sub-tab A: Create / Edit Book -->
+                                <TabItem Header="Quản lý Sách" Padding="10,6">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel Margin="12">
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding BookFormTitle}"
+                                                           FontSize="15"
+                                                           FontWeight="Bold"
+                                                           Foreground="#1E3A5F"
+                                                           VerticalAlignment="Center" />
+                                                <Button Grid.Column="1"
+                                                        Content="Tạo mới"
+                                                        Command="{Binding NewBookFormCommand}"
+                                                        Padding="8,3"
+                                                        Background="#ECEFF1"
+                                                        Foreground="#263238"
+                                                        BorderBrush="#CFD8DC"
+                                                        Cursor="Hand" />
+                                            </Grid>
+
+                                            <TextBlock Text="Mã ISBN (3–32 ký tự, không khoảng trắng)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding BookIsbn, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Tên sách"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding BookTitle, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Tác giả"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding BookAuthor, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Nhà xuất bản (tùy chọn)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding BookPublisher, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Thể loại"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <ComboBox ItemsSource="{Binding BookFormCategories}"
+                                                      SelectedItem="{Binding SelectedBookCategory}"
+                                                      DisplayMemberPath="Name"
+                                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                      Padding="6,5"
+                                                      Margin="0,0,0,8" />
+
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Đơn giá (VNĐ)"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,0,0,3" />
+                                                    <TextBox Text="{Binding BookUnitPriceText, UpdateSourceTrigger=PropertyChanged}"
+                                                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                             Padding="6,5" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Ngưỡng sắp hết"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,0,0,3" />
+                                                    <TextBox Text="{Binding BookLowStockThresholdText, UpdateSourceTrigger=PropertyChanged}"
+                                                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                             Padding="6,5" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <TextBlock Text="Tồn kho ban đầu (chỉ nhập khi thêm mới; sửa sách giữ nguyên tồn)"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#455A64"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding BookInitialStockText, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding CanEditInitialStock}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <CheckBox Content="Đang kinh doanh"
+                                                      IsChecked="{Binding BookIsActive}"
+                                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                      Visibility="{Binding IsEditingBook, Converter={StaticResource BoolToVis}}"
+                                                      Margin="0,0,0,10" />
+
+                                            <Button Content="{Binding BookSaveButtonText}"
+                                                    Command="{Binding SaveBookCommand}"
+                                                    Height="36"
+                                                    Background="#1E3A5F"
+                                                    Foreground="White"
+                                                    FontWeight="SemiBold"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
+
+                                <!-- Sub-tab B: Create / Edit Categories -->
+                                <TabItem Header="Quản lý Thể loại" Padding="10,6">
+                                    <DockPanel Margin="12">
+                                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding CategoryFormTitle}"
+                                                           FontSize="15"
+                                                           FontWeight="Bold"
+                                                           Foreground="#1E3A5F"
+                                                           VerticalAlignment="Center" />
+                                                <Button Grid.Column="1"
+                                                        Content="Tạo mới"
+                                                        Command="{Binding NewCategoryFormCommand}"
+                                                        Padding="8,3"
+                                                        Background="#ECEFF1"
+                                                        Foreground="#263238"
+                                                        BorderBrush="#CFD8DC"
+                                                        Cursor="Hand" />
+                                            </Grid>
+
+                                            <TextBlock Text="Tên thể loại (2–100 ký tự)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding CategoryName, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <TextBlock Text="Mô tả (tùy chọn)"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,0,0,3" />
+                                            <TextBox Text="{Binding CategoryDescription, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     Padding="6,5"
+                                                     Margin="0,0,0,8" />
+
+                                            <CheckBox Content="Thể loại đang hoạt động"
+                                                      IsChecked="{Binding CategoryIsActive}"
+                                                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                      Visibility="{Binding IsEditingCategory, Converter={StaticResource BoolToVis}}"
+                                                      Margin="0,0,0,10" />
+
+                                            <Button Content="{Binding CategorySaveButtonText}"
+                                                    Command="{Binding SaveCategoryCommand}"
+                                                    Height="34"
+                                                    Background="#1E3A5F"
+                                                    Foreground="White"
+                                                    FontWeight="SemiBold"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand" />
+                                        </StackPanel>
+
+                                        <DataGrid ItemsSource="{Binding Categories}"
+                                                  SelectedItem="{Binding SelectedCategory}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  SelectionMode="Single"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowHeight="32"
+                                                  BorderBrush="#DCE1E7">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Thể loại"
+                                                                    Binding="{Binding Name}"
+                                                                    Width="*" />
+                                                <DataGridTextColumn Header="Trạng thái"
+                                                                    Binding="{Binding IsActive, Converter={StaticResource ActiveStatusText}}"
+                                                                    Width="80" />
+                                                <DataGridTemplateColumn Header="Sửa" Width="56">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Button Content="Sửa"
+                                                                    Command="{Binding DataContext.Catalog.EditCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Padding="6,2"
+                                                                    Margin="2"
+                                                                    Background="#E3F2FD"
+                                                                    Foreground="#1565C0"
+                                                                    FontWeight="SemiBold"
+                                                                    BorderBrush="#90CAF9"
+                                                                    Cursor="Hand" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </DockPanel>
+                                </TabItem>
+                            </TabControl>
+                        </Border>
+                    </Grid>
+                </Grid>
             </TabItem>
 
             <!-- Tab 2: Staff Management (Admin ONLY) -->

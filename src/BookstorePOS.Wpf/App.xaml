@@ -10,5 +10,11 @@
         <converters:RoleToDisplayNameConverter x:Key="RoleDisplay" />
         <converters:ActiveStatusToTextConverter x:Key="ActiveStatusText" />
         <converters:ActiveStatusToActionTextConverter x:Key="ActiveActionText" />
+        <converters:LowStockToTextConverter x:Key="LowStockText" />
+        <converters:LowStockToBackgroundConverter x:Key="LowStockBackground" />
+        <converters:LowStockToForegroundConverter x:Key="LowStockForeground" />
+        <converters:BookActiveStatusToTextConverter x:Key="BookActiveStatusText" />
+        <converters:BookActiveStatusToActionTextConverter x:Key="BookActiveActionText" />
+        <converters:CurrencyVndConverter x:Key="CurrencyVnd" />
     </Application.Resources>
 </Application>
