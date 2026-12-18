@@ -1,7 +1,7 @@
 using System.IO;
 using System.Windows;
+using BookstorePOS.Domain.Contracts.Ai;
 using BookstorePOS.Domain.Contracts.Auth;
-using BookstorePOS.Domain.Contracts.Inventory;
 using BookstorePOS.Infrastructure;
 using BookstorePOS.Wpf.ViewModels;
 using BookstorePOS.Wpf.Views;
@@ -10,7 +10,7 @@ namespace BookstorePOS.Wpf;
 
 public partial class App : System.Windows.Application
 {
-    private IBookstoreInventoryEnvironment? _inventoryEnvironment;
+    private IBookstoreAiEnvironment? _aiEnvironment;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -23,8 +23,8 @@ public partial class App : System.Windows.Application
                 "BookstorePOS");
             var dbPath = Path.Combine(dbDirectory, "bookstore_pos.db");
 
-            _inventoryEnvironment = InventoryModuleFactory.CreateForSqlite($"Data Source={dbPath}");
-            await _inventoryEnvironment.InitializeAsync();
+            _aiEnvironment = AiModuleFactory.CreateForSqliteFromEnvironment($"Data Source={dbPath}");
+            await _aiEnvironment.InitializeAsync();
 
             ShowLoginFlow();
         }
@@ -41,13 +41,13 @@ public partial class App : System.Windows.Application
 
     private void ShowLoginFlow()
     {
-        if (_inventoryEnvironment is null)
+        if (_aiEnvironment is null)
         {
             Shutdown(-1);
             return;
         }
 
-        var loginViewModel = new LoginViewModel(_inventoryEnvironment.AuthService);
+        var loginViewModel = new LoginViewModel(_aiEnvironment.AuthService);
         var loginWindow = new LoginWindow(loginViewModel);
         MainWindow = loginWindow;
 
@@ -64,7 +64,7 @@ public partial class App : System.Windows.Application
 
     private void ShowMainWindow(AuthSession session)
     {
-        if (_inventoryEnvironment is null)
+        if (_aiEnvironment is null)
         {
             Shutdown(-1);
             return;
@@ -72,13 +72,14 @@ public partial class App : System.Windows.Application
 
         var mainViewModel = new MainViewModel(
             session,
-            _inventoryEnvironment.AuthService,
-            _inventoryEnvironment.StaffService,
-            _inventoryEnvironment.CategoryService,
-            _inventoryEnvironment.BookService,
-            _inventoryEnvironment.PosOrderService,
-            _inventoryEnvironment.InventoryService,
-            _inventoryEnvironment.LowStockMonitor,
+            _aiEnvironment.AuthService,
+            _aiEnvironment.StaffService,
+            _aiEnvironment.CategoryService,
+            _aiEnvironment.BookService,
+            _aiEnvironment.PosOrderService,
+            _aiEnvironment.InventoryService,
+            _aiEnvironment.LowStockMonitor,
+            _aiEnvironment.AiAssistantService,
             Dispatcher);
 
         var mainWindow = new MainWindow(mainViewModel);
@@ -111,10 +112,10 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (_inventoryEnvironment is not null)
+        if (_aiEnvironment is not null)
         {
-            _inventoryEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            _inventoryEnvironment = null;
+            _aiEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            _aiEnvironment = null;
         }
 
         base.OnExit(e);

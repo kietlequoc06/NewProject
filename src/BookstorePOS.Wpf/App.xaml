@@ -1,4 +1,4 @@
-﻿<Application x:Class="BookstorePOS.Wpf.App"
+<Application x:Class="BookstorePOS.Wpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:BookstorePOS.Wpf.Converters"
@@ -19,5 +19,8 @@
         <converters:PaymentMethodToDisplayNameConverter x:Key="PaymentMethodDisplay" />
         <converters:UtcToLocalDateTimeConverter x:Key="UtcToLocalDateTime" />
         <converters:CustomerNameFallbackConverter x:Key="CustomerNameFallback" />
+        <converters:RecommendationSourceToTextConverter x:Key="AiSourceText" />
+        <converters:RecommendationSourceToBackgroundConverter x:Key="AiSourceBackground" />
+        <converters:RecommendationSourceToForegroundConverter x:Key="AiSourceForeground" />
     </Application.Resources>
 </Application>

@@ -120,9 +120,16 @@
                             <ColumnDefinition Width="1*" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left: Quick Book Search & Available Books -->
-                        <DockPanel Grid.Column="0">
-                            <Border DockPanel.Dock="Top"
+                        <!-- Left: Quick Book Search, Available Books & AI Assistant Panel -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="1.3*" />
+                                <RowDefinition Height="10" />
+                                <RowDefinition Height="1*" MinHeight="210" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0"
                                     Background="#F8FAFC"
                                     BorderBrush="#DCE1E7"
                                     BorderThickness="1"
@@ -165,7 +172,8 @@
                                 </Grid>
                             </Border>
 
-                            <DataGrid ItemsSource="{Binding AvailableBooks}"
+                            <DataGrid Grid.Row="1"
+                                      ItemsSource="{Binding AvailableBooks}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
                                       CanUserAddRows="False"
@@ -173,25 +181,25 @@
                                       SelectionMode="Single"
                                       HeadersVisibility="Column"
                                       GridLinesVisibility="Horizontal"
-                                      RowHeight="36"
+                                      RowHeight="34"
                                       BorderBrush="#DCE1E7">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="ISBN"
                                                         Binding="{Binding Isbn}"
-                                                        Width="120" />
+                                                        Width="115" />
                                     <DataGridTextColumn Header="Tên sách"
                                                         Binding="{Binding Title}"
                                                         Width="*" />
                                     <DataGridTextColumn Header="Tác giả"
                                                         Binding="{Binding Author}"
-                                                        Width="120" />
+                                                        Width="115" />
                                     <DataGridTextColumn Header="Đơn giá"
                                                         Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
-                                                        Width="95" />
+                                                        Width="90" />
                                     <DataGridTextColumn Header="Tồn"
                                                         Binding="{Binding StockQuantity}"
-                                                        Width="50" />
-                                    <DataGridTemplateColumn Header="Chọn" Width="92">
+                                                        Width="46" />
+                                    <DataGridTemplateColumn Header="Chọn" Width="86">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Button Content="+ Giỏ"
@@ -209,7 +217,153 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
-                        </DockPanel>
+
+                            <!-- AI Book Recommendation Assistant Panel (FEAT-05) -->
+                            <Border Grid.Row="3"
+                                    Background="#F5F9FF"
+                                    BorderBrush="#BBD4F5"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Header + Source Badge -->
+                                    <Grid Grid.Row="0" Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Grid.Column="0"
+                                                   Text="Trợ lý AI gợi ý sách tại quầy"
+                                                   FontSize="13.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="#0D47A1"
+                                                   VerticalAlignment="Center" />
+
+                                        <Border Grid.Column="1"
+                                                CornerRadius="10"
+                                                Padding="10,3"
+                                                Background="{Binding AiRecommendationSource, Converter={StaticResource AiSourceBackground}}"
+                                                BorderBrush="#90CAF9"
+                                                BorderThickness="1"
+                                                Visibility="{Binding HasAiRecommendationResult, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding AiRecommendationSource, Converter={StaticResource AiSourceText}}"
+                                                       Foreground="{Binding AiRecommendationSource, Converter={StaticResource AiSourceForeground}}"
+                                                       FontSize="11"
+                                                       FontWeight="Bold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- Customer Interest Input + Action Button -->
+                                    <Grid Grid.Row="1" Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding CustomerInterest, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsAiBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="7,5"
+                                                 ToolTip="Nhập nhu cầu khách hàng (ví dụ: Lập trình C#, kỹ năng sống, tác giả...)">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Return" Command="{Binding GetAiRecommendationsCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+
+                                        <Button Grid.Column="2"
+                                                Content="{Binding AiButtonText}"
+                                                Command="{Binding GetAiRecommendationsCommand}"
+                                                Height="30"
+                                                Padding="14,0"
+                                                Background="#1565C0"
+                                                Foreground="White"
+                                                FontWeight="SemiBold"
+                                                BorderThickness="0"
+                                                Cursor="Hand" />
+                                    </Grid>
+
+                                    <!-- AI Summary / Fallback / Error Info -->
+                                    <StackPanel Grid.Row="2" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding AiErrorMessage}"
+                                                   Foreground="#B71C1C"
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Visibility="{Binding AiErrorMessage, Converter={StaticResource StringNotEmptyToVis}}" />
+                                        <TextBlock Text="{Binding AiSummaryText}"
+                                                   Foreground="#263238"
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"
+                                                   Visibility="{Binding AiSummaryText, Converter={StaticResource StringNotEmptyToVis}}" />
+                                        <TextBlock Text="{Binding AiFallbackNotice}"
+                                                   Foreground="#E65100"
+                                                   FontSize="11"
+                                                   FontStyle="Italic"
+                                                   TextWrapping="Wrap"
+                                                   Visibility="{Binding AiFallbackNotice, Converter={StaticResource StringNotEmptyToVis}}" />
+                                    </StackPanel>
+
+                                    <!-- Recommended Books Grid with 1-Click Add to Cart -->
+                                    <DataGrid Grid.Row="3"
+                                              ItemsSource="{Binding RecommendedBooks}"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              CanUserDeleteRows="False"
+                                              SelectionMode="Single"
+                                              HeadersVisibility="Column"
+                                              GridLinesVisibility="Horizontal"
+                                              BorderBrush="#CFD8DC"
+                                              Background="White">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Tên sách"
+                                                                Binding="{Binding Title}"
+                                                                Width="1.2*" />
+                                            <DataGridTextColumn Header="Giá"
+                                                                Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVnd}}"
+                                                                Width="82" />
+                                            <DataGridTextColumn Header="Tồn"
+                                                                Binding="{Binding StockQuantity}"
+                                                                Width="42" />
+                                            <DataGridTextColumn Header="Lý do gợi ý"
+                                                                Binding="{Binding Reason}"
+                                                                Width="1.8*">
+                                                <DataGridTextColumn.ElementStyle>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                                        <Setter Property="Margin" Value="2,3" />
+                                                    </Style>
+                                                </DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
+                                            <DataGridTemplateColumn Header="Thao tác" Width="118">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="+ Thêm vào giỏ"
+                                                                Command="{Binding DataContext.Pos.AddRecommendedToCartCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Padding="8,3"
+                                                                Margin="3"
+                                                                Background="#E3F2FD"
+                                                                Foreground="#0D47A1"
+                                                                FontWeight="SemiBold"
+                                                                BorderBrush="#90CAF9"
+                                                                Cursor="Hand" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </Border>
+                        </Grid>
 
                         <!-- Right: Shopping Cart & Checkout Panel -->
                         <Border Grid.Column="2"
@@ -1752,7 +1906,296 @@
                 </Grid>
             </TabItem>
 
-            <!-- Tab 5: Staff Management (Admin ONLY) -->
+            <!-- Tab 5: AI Sales Trend Insights (Admin ONLY - FEAT-05) -->
+            <TabItem Header="Phân tích AI &amp; Xu hướng"
+                     Padding="14,8"
+                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="16" DataContext="{Binding AiInsights}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Filter Bar -->
+                    <Border Grid.Row="1"
+                            Background="#F8FAFC"
+                            BorderBrush="#DCE1E7"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="165" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="165" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Từ ngày"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <DatePicker SelectedDate="{Binding FromDate}"
+                                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Đến ngày"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <DatePicker SelectedDate="{Binding ToDate}"
+                                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Top bán chạy"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#37474F"
+                                           Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding AvailableTopCounts}"
+                                          SelectedItem="{Binding SelectedTopCount}"
+                                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                          Padding="6,5" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="5"
+                                       Text="{Binding LastAnalyzedText}"
+                                       FontSize="11.5"
+                                       Foreground="#546E7A"
+                                       VerticalAlignment="Bottom"
+                                       HorizontalAlignment="Right"
+                                       Margin="0,0,12,6" />
+
+                            <Button Grid.Column="6"
+                                    Content="Phân tích xu hướng AI"
+                                    Command="{Binding AnalyzeTrendCommand}"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="16,0"
+                                    Background="#1565C0"
+                                    Foreground="White"
+                                    FontWeight="SemiBold"
+                                    BorderThickness="0"
+                                    Cursor="Hand" />
+
+                            <Button Grid.Column="8"
+                                    Content="Đặt lại"
+                                    Command="{Binding ResetFilterCommand}"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="12,0"
+                                    Background="#ECEFF1"
+                                    Foreground="#263238"
+                                    BorderBrush="#CFD8DC"
+                                    Cursor="Hand" />
+                        </Grid>
+                    </Border>
+
+                    <!-- KPI Cards -->
+                    <Grid Grid.Row="2" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="Tổng hóa đơn"
+                                           FontSize="12"
+                                           Foreground="#546E7A"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding TotalOrders}"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Foreground="#1E3A5F"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="Tổng sách đã bán"
+                                           FontSize="12"
+                                           Foreground="#546E7A"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding TotalBooksSold}"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Foreground="#0D47A1"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4"
+                                Background="#F8FAFC"
+                                BorderBrush="#DCE1E7"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="14,12">
+                            <StackPanel>
+                                <TextBlock Text="Tổng doanh thu (sau chiết khấu)"
+                                           FontSize="12"
+                                           Foreground="#546E7A"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding TotalRevenue, Converter={StaticResource CurrencyVnd}}"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Foreground="#1B5E20"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- AI Trend Commentary Card -->
+                    <Border Grid.Row="3"
+                            Background="#F5F9FF"
+                            BorderBrush="#BBD4F5"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="14,12"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="Nhận xét Xu hướng Bán hàng (AI / Fallback nội bộ)"
+                                           FontSize="14"
+                                           FontWeight="Bold"
+                                           Foreground="#0D47A1"
+                                           VerticalAlignment="Center" />
+
+                                <Border Grid.Column="1"
+                                        CornerRadius="10"
+                                        Padding="10,3"
+                                        Background="{Binding InsightSource, Converter={StaticResource AiSourceBackground}}"
+                                        BorderBrush="#90CAF9"
+                                        BorderThickness="1"
+                                        Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding InsightSource, Converter={StaticResource AiSourceText}}"
+                                               Foreground="{Binding InsightSource, Converter={StaticResource AiSourceForeground}}"
+                                               FontSize="11"
+                                               FontWeight="Bold" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="{Binding InsightText}"
+                                       FontSize="13"
+                                       Foreground="#263238"
+                                       TextWrapping="Wrap"
+                                       LineHeight="20" />
+
+                            <TextBlock Text="{Binding FallbackNotice}"
+                                       FontSize="11.5"
+                                       FontStyle="Italic"
+                                       Foreground="#E65100"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"
+                                       Visibility="{Binding FallbackNotice, Converter={StaticResource StringNotEmptyToVis}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Top Selling Books DataGrid -->
+                    <DockPanel Grid.Row="4">
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Top sách bán chạy (Số liệu thật từ SQLite + Tồn kho hiện tại)"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Foreground="#1E3A5F"
+                                   Margin="0,0,0,8" />
+
+                        <DataGrid ItemsSource="{Binding TopSellingBooks}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserAddRows="False"
+                                  CanUserDeleteRows="False"
+                                  SelectionMode="Single"
+                                  HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal"
+                                  RowHeight="36"
+                                  BorderBrush="#DCE1E7">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ISBN"
+                                                    Binding="{Binding Isbn}"
+                                                    Width="130" />
+                                <DataGridTextColumn Header="Tên sách"
+                                                    Binding="{Binding Title}"
+                                                    Width="*" />
+                                <DataGridTextColumn Header="Thể loại"
+                                                    Binding="{Binding CategoryName}"
+                                                    Width="160" />
+                                <DataGridTextColumn Header="SL đã bán"
+                                                    Binding="{Binding QuantitySold}"
+                                                    Width="90" />
+                                <DataGridTextColumn Header="Doanh thu"
+                                                    Binding="{Binding Revenue, Converter={StaticResource CurrencyVnd}}"
+                                                    Width="130" />
+                                <DataGridTextColumn Header="Tồn kho hiện tại"
+                                                    Binding="{Binding CurrentStock}"
+                                                    Width="120" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 6: Staff Management (Admin ONLY) -->
             <TabItem Header="Quản lý Nhân viên"
                      Padding="14,8"
                      Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">

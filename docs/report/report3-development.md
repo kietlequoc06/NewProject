@@ -5,8 +5,9 @@
 - `T-001` & `T-002` (`FEAT-01`): Authentication, RBAC (`Admin`/`Cashier`), Staff Management (EF Core SQLite + Services + WPF MVVM UI) — **Done** (PR #2 merged).
 - `T-003` & `T-004` (`FEAT-02`): Book & Category Management + Quick Counter Search (EF Core 1–N `Categories`–`Books`, `CategoryService`, `BookService`, `CatalogModuleFactory`, WPF Catalog MVVM tab) — **Done** (PR #3 merged).
 - `T-005` & `T-006` (`FEAT-03`): POS Counter Sales, Atomic EF Core Stock Deduction Transaction, Order History RBAC & Receipt Export (`SaleOrders`/`SaleOrderItems`, `PosOrderService`, `EfPosOrderRepository`, `PosModuleFactory`, WPF POS & Order History MVVM tabs + `ReceiptWindow`) — **Done** (PR #4 merged).
-- `T-007` & `T-008` (`FEAT-04`): Inventory Stock-In Transactions & Multithreaded Low-Stock Alert Monitoring (`StockReceipts`/`StockReceiptItems`, `InventoryService`, `EfInventoryRepository`, `LowStockMonitor`, `SqliteWriteLockRegistry`, `InventoryModuleFactory`, WPF header alert badge + Inventory & Alerts MVVM tab) — **Implemented & Verified (`in_review`)**.
-- `[TODO: Cập nhật tiến độ FEAT-05..07 trong các tuần tiếp theo]`
+- `T-007` & `T-008` (`FEAT-04`): Inventory Stock-In Transactions & Multithreaded Low-Stock Alert Monitoring (`StockReceipts`/`StockReceiptItems`, `InventoryService`, `EfInventoryRepository`, `LowStockMonitor`, `SqliteWriteLockRegistry`, `InventoryModuleFactory`, WPF header alert badge + Inventory & Alerts MVVM tab) — **Done** (PR #5 merged).
+- `T-009` & `T-010` (`FEAT-05`): AI Counter Book Recommendation Assistant & Smart Sales Trend Analysis (`AiAssistantService`, `AiResponseParser`, `EfAiDataRepository`, `EnvFileLoader`, `GeminiRestAiClient`, `AiModuleFactory`, Anti-Hallucination Guardrail, Hybrid Local Fallback, WPF POS AI panel + Admin AI Insights tab) — **Implemented & Verified (`in_review`)**.
+- `[TODO: Cập nhật tiến độ FEAT-06..07 (Should/Could) hoặc hoàn thiện đóng gói ở pha cuối]`
 
 ## Implemented Features
 ### `FEAT-01`: Authentication, Role-Based Access Control (`Admin`/`Cashier`) & Staff Management
@@ -155,9 +156,9 @@ Verified on Release build (`dotnet restore` → `dotnet build --configuration Re
 
 | Test Project | Scope | Passed | Failed | Skipped | Total |
 |---|---|---:|---:|---:|---:|
-| `tests/BookstorePOS.AcceptanceTests` | `FEAT-01` Auth & Staff (`54`, QA `T-001`) + `FEAT-02` Books & Categories (`65`, QA `T-003`) + `FEAT-03` POS Sales (`44`, QA `T-005`) + `FEAT-04` Inventory & Low-Stock Monitor (`43`, QA `T-007`) End-to-End on SQLite | **206** | 0 | 0 | **206** |
-| `tests/BookstorePOS.UnitTests` | `SystemHealthCheckerTests` (5) + `Pbkdf2PasswordHasherTests` (16) + `CatalogInfrastructureAndServiceTests` (4) + `PosInfrastructureAndServiceTests` (8) + `InventoryInfrastructureAndMonitorTests` (5) | **38** | 0 | 0 | **38** |
-| **Total Automated Tests** | **All xUnit Suites** | **244** | **0** | **0** | **244** |
+| `tests/BookstorePOS.AcceptanceTests` | `FEAT-01` Auth & Staff (`54`, QA `T-001`) + `FEAT-02` Books & Categories (`65`, QA `T-003`) + `FEAT-03` POS Sales (`44`, QA `T-005`) + `FEAT-04` Inventory & Low-Stock Monitor (`43`, QA `T-007`) + `FEAT-05` AI Assistant & Sales Trend (`56`, QA `T-009`) End-to-End on SQLite | **262** | 0 | 0 | **262** |
+| `tests/BookstorePOS.UnitTests` | `SystemHealthCheckerTests` (5) + `Pbkdf2PasswordHasherTests` (16) + `CatalogInfrastructureAndServiceTests` (4) + `PosInfrastructureAndServiceTests` (8) + `InventoryInfrastructureAndMonitorTests` (5) + `AiInfrastructureAndParserTests` (20) | **58** | 0 | 0 | **58** |
+| **Total Automated Tests** | **All xUnit Suites (`BookstorePOS.sln`, Release)** | **320** | **0** | **0** | **320** |
 
 - `[TODO: Ghi nhận kết quả kiểm thử thủ công giao diện WPF LoginWindow & MainWindow (Tab POS, Lịch sử Hóa đơn, Sách/Thể loại, Nhập kho & Cảnh báo, Nhân viên) kèm ảnh chụp màn hình 3.1, 3.2, 3.3 và 3.4]`
 

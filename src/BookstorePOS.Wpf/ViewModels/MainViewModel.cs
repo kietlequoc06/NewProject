@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
+using BookstorePOS.Domain.Contracts.Ai;
 using BookstorePOS.Domain.Contracts.Auth;
 using BookstorePOS.Domain.Contracts.Catalog;
 using BookstorePOS.Domain.Contracts.Inventory;
@@ -41,6 +42,7 @@ public sealed class MainViewModel : ViewModelBase
         IPosOrderService posOrderService,
         IInventoryService inventoryService,
         ILowStockMonitor lowStockMonitor,
+        IAiAssistantService aiAssistantService,
         Dispatcher? uiDispatcher = null)
     {
         CurrentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
@@ -51,13 +53,15 @@ public sealed class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(posOrderService);
         ArgumentNullException.ThrowIfNull(inventoryService);
         _lowStockMonitor = lowStockMonitor ?? throw new ArgumentNullException(nameof(lowStockMonitor));
+        ArgumentNullException.ThrowIfNull(aiAssistantService);
         _uiDispatcher = uiDispatcher ?? System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         IsAdmin = _authService.HasPermission(currentSession, UserRole.Admin);
         Catalog = new CatalogViewModel(currentSession, authService, categoryService, bookService);
-        Pos = new PosViewModel(currentSession, bookService, posOrderService);
+        Pos = new PosViewModel(currentSession, bookService, posOrderService, aiAssistantService);
         OrderHistory = new OrderHistoryViewModel(currentSession, authService, posOrderService);
         Inventory = new InventoryViewModel(currentSession, authService, bookService, inventoryService, lowStockMonitor);
+        AiInsights = new AiInsightsViewModel(currentSession, authService, aiAssistantService);
 
         Pos.OrderCompletedAsync += OnPosOrderCompletedAsync;
         OrderHistory.ReceiptReady += (orderCode, receiptText) => ReceiptRequested?.Invoke(orderCode, receiptText);
@@ -99,6 +103,7 @@ public sealed class MainViewModel : ViewModelBase
     public PosViewModel Pos { get; }
     public OrderHistoryViewModel OrderHistory { get; }
     public InventoryViewModel Inventory { get; }
+    public AiInsightsViewModel AiInsights { get; }
 
     public int SelectedTabIndex
     {
@@ -135,8 +140,8 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     public string RoleSummaryText => IsAdmin
-        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, Nhập kho, quản lý Nhân viên và vận hành quầy POS."
-        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu Sách, theo dõi cảnh báo sắp hết hàng và vận hành quầy POS; các khu vực quản trị bị ẩn.";
+        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, Nhập kho, Phân tích AI & Xu hướng, quản lý Nhân viên và vận hành quầy POS."
+        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu Sách, theo dõi cảnh báo sắp hết hàng và vận hành quầy POS kèm Trợ lý AI gợi ý sách; các khu vực quản trị bị ẩn.";
 
     public IReadOnlyList<UserRole> AvailableRoles { get; }
     public ObservableCollection<StaffDto> StaffList { get; }
@@ -225,6 +230,7 @@ public sealed class MainViewModel : ViewModelBase
         if (IsAdmin)
         {
             await LoadStaffAsync();
+            await AiInsights.InitializeAsync();
         }
 
         _lowStockMonitor.Start(BackgroundMonitorInterval);
