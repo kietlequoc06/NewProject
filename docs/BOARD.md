@@ -28,5 +28,5 @@
 | [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
 | [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
 | [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
-| [T-009](tasks/T-009.md) | `FEAT-05` | `full` | `qa` | `-` | `feat/FEAT-05-ai-assistant` | `ready` | `0` | `-` |
-| [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `backlog` | `0` | `-` |
+| [T-009](tasks/T-009.md) | `FEAT-05` | `full` | `qa` | `-` | `feat/FEAT-05-ai-assistant` | `done` | `0` | `-` |
+| [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `ready` | `0` | `-` |
