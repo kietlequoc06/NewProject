@@ -13,6 +13,8 @@ public sealed class BookstoreDbContext : DbContext
     public DbSet<StaffAccount> StaffAccounts => Set<StaffAccount>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<SaleOrder> SaleOrders => Set<SaleOrder>();
+    public DbSet<SaleOrderItem> SaleOrderItems => Set<SaleOrderItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -150,6 +152,122 @@ public sealed class BookstoreDbContext : DbContext
             entity.HasOne(e => e.Category)
                 .WithMany(c => c.Books)
                 .HasForeignKey(e => e.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SaleOrder>(entity =>
+        {
+            entity.ToTable("SaleOrders");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.OrderCode)
+                .IsRequired()
+                .HasMaxLength(40);
+
+            entity.Property(e => e.StaffId)
+                .IsRequired();
+
+            entity.Property(e => e.CustomerName)
+                .IsRequired(false)
+                .HasMaxLength(150);
+
+            entity.Property(e => e.Subtotal)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.DiscountPercent)
+                .IsRequired()
+                .HasPrecision(5, 2);
+
+            entity.Property(e => e.DiscountAmount)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.TotalAmount)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.PaymentMethod)
+                .IsRequired()
+                .HasConversion<int>();
+
+            entity.Property(e => e.AmountPaid)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.ChangeAmount)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.CreatedAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(e => e.OrderCode)
+                .IsUnique()
+                .HasDatabaseName("IX_SaleOrders_OrderCode");
+
+            entity.HasIndex(e => e.StaffId)
+                .HasDatabaseName("IX_SaleOrders_StaffId");
+
+            entity.HasIndex(e => e.CreatedAtUtc)
+                .HasDatabaseName("IX_SaleOrders_CreatedAtUtc");
+
+            entity.HasOne(e => e.Staff)
+                .WithMany()
+                .HasForeignKey(e => e.StaffId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SaleOrderItem>(entity =>
+        {
+            entity.ToTable("SaleOrderItems");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.SaleOrderId)
+                .IsRequired();
+
+            entity.Property(e => e.BookId)
+                .IsRequired();
+
+            entity.Property(e => e.BookIsbnSnapshot)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.Property(e => e.BookTitleSnapshot)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(e => e.UnitPriceSnapshot)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.LineTotal)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.HasIndex(e => e.SaleOrderId)
+                .HasDatabaseName("IX_SaleOrderItems_SaleOrderId");
+
+            entity.HasIndex(e => e.BookId)
+                .HasDatabaseName("IX_SaleOrderItems_BookId");
+
+            entity.HasOne(e => e.SaleOrder)
+                .WithMany(o => o.Items)
+                .HasForeignKey(e => e.SaleOrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Book)
+                .WithMany()
+                .HasForeignKey(e => e.BookId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

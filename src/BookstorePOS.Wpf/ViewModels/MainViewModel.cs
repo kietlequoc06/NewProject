@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using BookstorePOS.Domain.Contracts.Auth;
 using BookstorePOS.Domain.Contracts.Catalog;
+using BookstorePOS.Domain.Contracts.Pos;
 using BookstorePOS.Domain.Enums;
 using BookstorePOS.Wpf.Commands;
 
@@ -25,16 +26,25 @@ public sealed class MainViewModel : ViewModelBase
         IAuthService authService,
         IStaffService staffService,
         ICategoryService categoryService,
-        IBookService bookService)
+        IBookService bookService,
+        IPosOrderService posOrderService)
     {
         CurrentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _staffService = staffService ?? throw new ArgumentNullException(nameof(staffService));
         ArgumentNullException.ThrowIfNull(categoryService);
         ArgumentNullException.ThrowIfNull(bookService);
+        ArgumentNullException.ThrowIfNull(posOrderService);
 
         IsAdmin = _authService.HasPermission(currentSession, UserRole.Admin);
         Catalog = new CatalogViewModel(currentSession, authService, categoryService, bookService);
+        Pos = new PosViewModel(currentSession, bookService, posOrderService);
+        OrderHistory = new OrderHistoryViewModel(currentSession, authService, posOrderService);
+
+        Pos.OrderCompletedAsync += OnPosOrderCompletedAsync;
+        OrderHistory.ReceiptReady += (orderCode, receiptText) => ReceiptRequested?.Invoke(orderCode, receiptText);
+        Catalog.CatalogChangedAsync += () => Pos.RefreshBooksAsync();
+
         AvailableRoles = [UserRole.Cashier, UserRole.Admin];
         StaffList = new ObservableCollection<StaffDto>();
 
@@ -58,6 +68,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public event Action? LogoutRequested;
     public event Action? NewStaffFormCleared;
+    public event Action<string, string>? ReceiptRequested;
 
     public AuthSession CurrentSession { get; }
     public string CurrentFullName => CurrentSession.FullName;
@@ -65,6 +76,8 @@ public sealed class MainViewModel : ViewModelBase
     public UserRole CurrentRole => CurrentSession.Role;
     public bool IsAdmin { get; }
     public CatalogViewModel Catalog { get; }
+    public PosViewModel Pos { get; }
+    public OrderHistoryViewModel OrderHistory { get; }
 
     public string CurrentRoleDisplay => CurrentSession.Role switch
     {
@@ -150,11 +163,20 @@ public sealed class MainViewModel : ViewModelBase
     public async Task InitializeAsync()
     {
         await Catalog.InitializeAsync();
+        await Pos.InitializeAsync();
+        await OrderHistory.InitializeAsync();
 
         if (IsAdmin)
         {
             await LoadStaffAsync();
         }
+    }
+
+    private async Task OnPosOrderCompletedAsync(SaleOrderDto order, string receiptText)
+    {
+        await Catalog.RefreshBooksAfterSaleAsync();
+        await OrderHistory.LoadOrdersAsync();
+        ReceiptRequested?.Invoke(order.OrderCode, receiptText);
     }
 
     private async Task LoadStaffAsync()

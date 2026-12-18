@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using BookstorePOS.Domain.Contracts.Auth;
-using BookstorePOS.Domain.Contracts.Catalog;
+using BookstorePOS.Domain.Contracts.Pos;
 using BookstorePOS.Infrastructure;
 using BookstorePOS.Wpf.ViewModels;
 using BookstorePOS.Wpf.Views;
@@ -10,7 +10,7 @@ namespace BookstorePOS.Wpf;
 
 public partial class App : System.Windows.Application
 {
-    private IBookstoreCatalogEnvironment? _catalogEnvironment;
+    private IBookstorePosEnvironment? _posEnvironment;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -23,8 +23,8 @@ public partial class App : System.Windows.Application
                 "BookstorePOS");
             var dbPath = Path.Combine(dbDirectory, "bookstore_pos.db");
 
-            _catalogEnvironment = CatalogModuleFactory.CreateForSqlite($"Data Source={dbPath}");
-            await _catalogEnvironment.InitializeAsync();
+            _posEnvironment = PosModuleFactory.CreateForSqlite($"Data Source={dbPath}");
+            await _posEnvironment.InitializeAsync();
 
             ShowLoginFlow();
         }
@@ -41,13 +41,13 @@ public partial class App : System.Windows.Application
 
     private void ShowLoginFlow()
     {
-        if (_catalogEnvironment is null)
+        if (_posEnvironment is null)
         {
             Shutdown(-1);
             return;
         }
 
-        var loginViewModel = new LoginViewModel(_catalogEnvironment.AuthService);
+        var loginViewModel = new LoginViewModel(_posEnvironment.AuthService);
         var loginWindow = new LoginWindow(loginViewModel);
         MainWindow = loginWindow;
 
@@ -64,7 +64,7 @@ public partial class App : System.Windows.Application
 
     private void ShowMainWindow(AuthSession session)
     {
-        if (_catalogEnvironment is null)
+        if (_posEnvironment is null)
         {
             Shutdown(-1);
             return;
@@ -72,10 +72,11 @@ public partial class App : System.Windows.Application
 
         var mainViewModel = new MainViewModel(
             session,
-            _catalogEnvironment.AuthService,
-            _catalogEnvironment.StaffService,
-            _catalogEnvironment.CategoryService,
-            _catalogEnvironment.BookService);
+            _posEnvironment.AuthService,
+            _posEnvironment.StaffService,
+            _posEnvironment.CategoryService,
+            _posEnvironment.BookService,
+            _posEnvironment.PosOrderService);
 
         var mainWindow = new MainWindow(mainViewModel);
         var logoutRequested = false;
@@ -104,10 +105,10 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (_catalogEnvironment is not null)
+        if (_posEnvironment is not null)
         {
-            _catalogEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            _catalogEnvironment = null;
+            _posEnvironment.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            _posEnvironment = null;
         }
 
         base.OnExit(e);

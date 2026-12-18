@@ -110,6 +110,8 @@ public sealed class CatalogViewModel : ViewModelBase
             param => IsAdmin && !IsBusy && (param is CategoryDto || SelectedCategory is not null));
     }
 
+    public event Func<Task>? CatalogChangedAsync;
+
     public bool IsAdmin { get; }
 
     public ObservableCollection<BookDto> Books { get; }
@@ -301,6 +303,11 @@ public sealed class CatalogViewModel : ViewModelBase
     public async Task InitializeAsync()
     {
         await ReloadAllAsync();
+    }
+
+    public async Task RefreshBooksAfterSaleAsync()
+    {
+        await SearchBooksAsync();
     }
 
     private async Task ReloadAllAsync()
@@ -516,6 +523,10 @@ public sealed class CatalogViewModel : ViewModelBase
         {
             ResetBookForm();
             await SearchBooksAsync();
+            if (CatalogChangedAsync is not null)
+            {
+                await CatalogChangedAsync.Invoke();
+            }
         }
     }
 
@@ -598,6 +609,10 @@ public sealed class CatalogViewModel : ViewModelBase
         }
 
         await SearchBooksAsync();
+        if (CatalogChangedAsync is not null)
+        {
+            await CatalogChangedAsync.Invoke();
+        }
     }
 
     private async Task SaveCategoryAsync()

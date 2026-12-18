@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using BookstorePOS.Wpf.ViewModels;
+using BookstorePOS.Wpf.Views;
 
 namespace BookstorePOS.Wpf;
 
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         _viewModel.NewStaffFormCleared += OnNewStaffFormCleared;
+        _viewModel.ReceiptRequested += OnReceiptRequested;
         Loaded += MainWindow_OnLoaded;
     }
 
@@ -37,9 +39,19 @@ public partial class MainWindow : Window
         NewStaffPasswordBox.Clear();
     }
 
+    private void OnReceiptRequested(string orderCode, string receiptText)
+    {
+        var receiptWindow = new ReceiptWindow(orderCode, receiptText)
+        {
+            Owner = this
+        };
+        receiptWindow.ShowDialog();
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _viewModel.NewStaffFormCleared -= OnNewStaffFormCleared;
+        _viewModel.ReceiptRequested -= OnReceiptRequested;
         Loaded -= MainWindow_OnLoaded;
         base.OnClosed(e);
     }

@@ -71,6 +71,60 @@ internal static class BookstoreDatabaseInitializer
         """
         CREATE INDEX IF NOT EXISTS "IX_Books_CategoryId"
             ON "Books" ("CategoryId");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "SaleOrders" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_SaleOrders" PRIMARY KEY AUTOINCREMENT,
+            "OrderCode" TEXT NOT NULL,
+            "StaffId" INTEGER NOT NULL,
+            "CustomerName" TEXT NULL,
+            "Subtotal" TEXT NOT NULL,
+            "DiscountPercent" TEXT NOT NULL,
+            "DiscountAmount" TEXT NOT NULL,
+            "TotalAmount" TEXT NOT NULL,
+            "PaymentMethod" INTEGER NOT NULL,
+            "AmountPaid" TEXT NOT NULL,
+            "ChangeAmount" TEXT NOT NULL,
+            "CreatedAtUtc" TEXT NOT NULL,
+            CONSTRAINT "FK_SaleOrders_StaffAccounts_StaffId"
+                FOREIGN KEY ("StaffId") REFERENCES "StaffAccounts" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_SaleOrders_OrderCode"
+            ON "SaleOrders" ("OrderCode");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_SaleOrders_StaffId"
+            ON "SaleOrders" ("StaffId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_SaleOrders_CreatedAtUtc"
+            ON "SaleOrders" ("CreatedAtUtc");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "SaleOrderItems" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_SaleOrderItems" PRIMARY KEY AUTOINCREMENT,
+            "SaleOrderId" INTEGER NOT NULL,
+            "BookId" INTEGER NOT NULL,
+            "BookIsbnSnapshot" TEXT NOT NULL,
+            "BookTitleSnapshot" TEXT NOT NULL,
+            "UnitPriceSnapshot" TEXT NOT NULL,
+            "Quantity" INTEGER NOT NULL,
+            "LineTotal" TEXT NOT NULL,
+            CONSTRAINT "FK_SaleOrderItems_SaleOrders_SaleOrderId"
+                FOREIGN KEY ("SaleOrderId") REFERENCES "SaleOrders" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_SaleOrderItems_Books_BookId"
+                FOREIGN KEY ("BookId") REFERENCES "Books" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_SaleOrderItems_SaleOrderId"
+            ON "SaleOrderItems" ("SaleOrderId");
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_SaleOrderItems_BookId"
+            ON "SaleOrderItems" ("BookId");
         """
     ];
 
@@ -89,8 +143,8 @@ internal static class BookstoreDatabaseInitializer
         await using var context = new BookstoreDbContext(dbContextOptions);
         await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 
-        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01 SQLite database
-        // where EnsureCreatedAsync returns false because StaffAccounts already exists.
+        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01/FEAT-02 SQLite database
+        // where EnsureCreatedAsync returns false because earlier tables already exist.
         foreach (var statement in IdempotentSchemaStatements)
         {
             await context.Database

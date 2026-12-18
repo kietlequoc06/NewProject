@@ -16,5 +16,8 @@
         <converters:BookActiveStatusToTextConverter x:Key="BookActiveStatusText" />
         <converters:BookActiveStatusToActionTextConverter x:Key="BookActiveActionText" />
         <converters:CurrencyVndConverter x:Key="CurrencyVnd" />
+        <converters:PaymentMethodToDisplayNameConverter x:Key="PaymentMethodDisplay" />
+        <converters:UtcToLocalDateTimeConverter x:Key="UtcToLocalDateTime" />
+        <converters:CustomerNameFallbackConverter x:Key="CustomerNameFallback" />
     </Application.Resources>
 </Application>
