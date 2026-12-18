@@ -9,10 +9,10 @@
 | `FEAT-01` | Must | Đăng nhập, Phân quyền (`Admin`/`Cashier`) & Nhân viên | [FEAT-01.md](specs/FEAT-01.md) | Report 2, 3 | `done` |
 | `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | [FEAT-02.md](specs/FEAT-02.md) | Report 2, 3 | `done` |
 | `FEAT-03` | Must | Bán hàng tại quầy POS (giỏ hàng, tồn kho transaction, hóa đơn) | [FEAT-03.md](specs/FEAT-03.md) | Report 2, 3 | `done` |
-| `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | [FEAT-04.md](specs/FEAT-04.md) | Report 2, 3 | `in_progress` |
-| `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy (Gemini API + fallback nội bộ) | *(Chưa tạo)* | Report 4 | `backlog` |
+| `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | [FEAT-04.md](specs/FEAT-04.md) | Report 2, 3 | `done` |
+| `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy & xu hướng (Gemini API + fallback nội bộ) | [FEAT-05.md](specs/FEAT-05.md) | Report 4 | `in_progress` |
 | `FEAT-06` | Should | Quản lý Khách hàng thành viên & tích điểm | *(Chưa tạo)* | Report 3 | `backlog` |
-| `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy | *(Chưa tạo)* | Report 3, 4 | `backlog` |
+| `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy | *(Đã tích hợp một phần vào FEAT-05)* | Report 3, 4 | `backlog` |
 | `FEAT-08` | Could | Xuất hóa đơn/báo cáo PDF/CSV & đổi trả nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 | `FEAT-09` | Could | Phím tắt thu ngân & bộ lọc nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 
@@ -26,5 +26,7 @@
 | [T-004](tasks/T-004.md) | `FEAT-02` | `full` | `dev` | `T-003` | `feat/FEAT-02-books-categories` | `done` | `0` | `#3` |
 | [T-005](tasks/T-005.md) | `FEAT-03` | `full` | `qa` | `-` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
 | [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
-| [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `-` |
-| [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `ready` | `0` | `-` |
+| [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
+| [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
+| [T-009](tasks/T-009.md) | `FEAT-05` | `full` | `qa` | `-` | `feat/FEAT-05-ai-assistant` | `ready` | `0` | `-` |
+| [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `backlog` | `0` | `-` |
