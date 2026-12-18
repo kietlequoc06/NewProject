@@ -24,5 +24,5 @@
 | [T-002](tasks/T-002.md) | `FEAT-01` | `full` | `dev` | `T-001` | `feat/FEAT-01-auth-staff` | `done` | `0` | `#2` |
 | [T-003](tasks/T-003.md) | `FEAT-02` | `full` | `qa` | `-` | `feat/FEAT-02-books-categories` | `done` | `0` | `#3` |
 | [T-004](tasks/T-004.md) | `FEAT-02` | `full` | `dev` | `T-003` | `feat/FEAT-02-books-categories` | `done` | `0` | `#3` |
-| [T-005](tasks/T-005.md) | `FEAT-03` | `full` | `qa` | `-` | `feat/FEAT-03-pos-sales` | `ready` | `0` | `-` |
-| [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `backlog` | `0` | `-` |
+| [T-005](tasks/T-005.md) | `FEAT-03` | `full` | `qa` | `-` | `feat/FEAT-03-pos-sales` | `done` | `0` | `-` |
+| [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `ready` | `0` | `-` |
