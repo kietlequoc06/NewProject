@@ -2,10 +2,10 @@
 
 ## System Overview
 - **Application Type:** Windows Desktop Point-of-Sale (POS) & Bookstore Management Application built on C# / .NET 8, WPF (MVVM), and Entity Framework Core 8 (SQLite).
-- **Target Users (RBAC — implemented in `FEAT-01`, extended in `FEAT-02` & `FEAT-03`):**
-  - **Admin (`UserRole.Admin = 1`):** Full system access, including staff account lifecycle management (`FEAT-01`), category & book catalog CRUD with stock-preservation safeguards (`FEAT-02`), POS sales counter, full order history across all staff, and receipt export (`FEAT-03`).
-  - **Cashier (`UserRole.Cashier = 2`):** Counter operations (quick book lookup/search in `FEAT-02`, POS sales checkout with atomic stock deduction, viewing & exporting receipts for own orders only in `FEAT-03`); restricted from administrative staff, catalog write operations, and other staff members' order history.
-- `[TODO: Bổ sung tổng quan luồng nghiệp vụ nhập kho và AI sau FEAT-04..05]`
+- **Target Users (RBAC — implemented in `FEAT-01`, extended in `FEAT-02`, `FEAT-03` & `FEAT-04`):**
+  - **Admin (`UserRole.Admin = 1`):** Full system access, including staff account lifecycle management (`FEAT-01`), category & book catalog CRUD with stock-preservation safeguards (`FEAT-02`), POS sales counter, full order history across all staff, and receipt export (`FEAT-03`), atomic stock-in receipt creation, stock receipt history querying, and real-time low-stock monitoring (`FEAT-04`).
+  - **Cashier (`UserRole.Cashier = 2`):** Counter operations (quick book lookup/search in `FEAT-02`, POS sales checkout with atomic stock deduction, viewing & exporting receipts for own orders only in `FEAT-03`, and viewing real-time low-stock alerts with manual re-scan in `FEAT-04`); restricted from administrative staff, catalog write operations, stock receipt creation/history, and other staff members' order history.
+- `[TODO: Bổ sung tổng quan luồng nghiệp vụ AI sau FEAT-05]`
 
 ## UML Diagrams
 ### Use Case Diagram
@@ -79,7 +79,29 @@ flowchart LR
     Cashier --> UC13
     Cashier --> UC14
 ```
-- `[TODO: Mở rộng Use Case Diagram cho FEAT-04..07 + CHÈN HÌNH 2.1]`
+
+#### Inventory Stock-In & Background Low-Stock Monitoring (`FEAT-04`)
+```mermaid
+flowchart LR
+    Admin([Admin])
+    Cashier([Cashier])
+
+    subgraph InventoryModule["Inventory & Low-Stock Alerts (FEAT-04)"]
+        UC15["UC-15: Create Stock Receipt (Multi-Item Atomic Stock-In Transaction)"]
+        UC16["UC-16: Query & Filter Stock Receipt History"]
+        UC17["UC-17: View Low-Stock Alerts & Trigger Manual Re-Scan"]
+        UC18["UC-18: Automatic Background Low-Stock Polling (PeriodicTimer)"]
+    end
+
+    Admin --> UC15
+    Admin --> UC16
+    Admin --> UC17
+    Admin --> UC18
+
+    Cashier --> UC17
+    Cashier --> UC18
+```
+- `[TODO: Mở rộng Use Case Diagram cho FEAT-05..07 + CHÈN HÌNH 2.1]`
 
 ### Class Diagram
 #### Authentication & Staff Module (`FEAT-01`)
@@ -333,7 +355,91 @@ classDiagram
     BookstoreDbContext --> SaleOrderItem
     PosModuleFactory ..> PosOrderService : composes
 ```
-- `[TODO: Mở rộng Class Diagram cho Inventory, AI + CHÈN HÌNH 2.2]`
+
+#### Inventory Stock-In & Low-Stock Monitor Module (`FEAT-04`)
+```mermaid
+classDiagram
+    class StockReceipt {
+        +int Id
+        +string ReceiptCode
+        +int StaffId
+        +StaffAccount? Staff
+        +string SupplierName
+        +string? Notes
+        +decimal TotalCost
+        +DateTime CreatedAtUtc
+        +ICollection~StockReceiptItem~ Items
+    }
+
+    class StockReceiptItem {
+        +int Id
+        +int StockReceiptId
+        +StockReceipt? StockReceipt
+        +int BookId
+        +Book? Book
+        +string BookIsbnSnapshot
+        +string BookTitleSnapshot
+        +int Quantity
+        +decimal UnitCost
+        +decimal LineTotal
+    }
+
+    class IInventoryService {
+        <<interface>>
+        +CreateStockReceiptAsync(AuthSession?, CreateStockReceiptRequest, CancellationToken) Task~OperationResult~StockReceiptDto~~
+        +GetStockReceiptByIdAsync(AuthSession?, int, CancellationToken) Task~OperationResult~StockReceiptDto~~
+        +GetStockReceiptsAsync(AuthSession?, StockReceiptQueryFilter?, CancellationToken) Task~OperationResult~IReadOnlyList~StockReceiptDto~~~
+        +GetLowStockBooksAsync(AuthSession?, bool, CancellationToken) Task~OperationResult~IReadOnlyList~LowStockAlertDto~~~
+    }
+
+    class ILowStockMonitor {
+        <<interface>>
+        +IReadOnlyList~LowStockAlertDto~ LatestAlerts
+        +DateTime? LastCheckedAtUtc
+        +bool IsRunning
+        +AlertsUpdated EventHandler~IReadOnlyList~LowStockAlertDto~~
+        +RefreshNowAsync(CancellationToken) Task~IReadOnlyList~LowStockAlertDto~~
+        +Start(TimeSpan) void
+        +StopAsync(CancellationToken) Task
+    }
+
+    class IInventoryRepository {
+        <<interface>>
+        +CreateStockReceiptAtomicAsync(CreateStockReceiptTransactionCommand, CancellationToken) Task~OperationResult~StockReceipt~~
+        +FindByIdAsync(int, CancellationToken) Task~StockReceipt?~
+        +GetStockReceiptsAsync(CancellationToken) Task~IReadOnlyList~StockReceipt~~
+        +GetLowStockBooksAsync(bool, CancellationToken) Task~IReadOnlyList~Book~~
+    }
+
+    class SqliteWriteLockRegistry {
+        +GetLock(string)$ SemaphoreSlim
+    }
+
+    class InventoryService
+    class LowStockMonitor
+    class EfInventoryRepository
+    class BookstoreDbContext
+    class InventoryModuleFactory {
+        +CreateForSqlite(string)$ IBookstoreInventoryEnvironment
+    }
+
+    StockReceipt "1" *-- "1..*" StockReceiptItem : contains snapshots
+    StockReceipt "0..*" --> "1" StaffAccount : created by
+    StockReceiptItem "0..*" --> "1" Book : references
+    InventoryService ..|> IInventoryService
+    LowStockMonitor ..|> ILowStockMonitor
+    EfInventoryRepository ..|> IInventoryRepository
+    InventoryService --> IInventoryRepository
+    InventoryService --> IAuthService
+    LowStockMonitor --> IInventoryRepository
+    EfInventoryRepository --> BookstoreDbContext
+    EfInventoryRepository ..> SqliteWriteLockRegistry : shares write lock
+    BookstoreDbContext --> StockReceipt
+    BookstoreDbContext --> StockReceiptItem
+    InventoryModuleFactory ..> InventoryService : composes
+    InventoryModuleFactory ..> LowStockMonitor : composes
+```
+- `[TODO: Mở rộng Class Diagram cho AI sau FEAT-05 + CHÈN HÌNH 2.2]`
 
 ### Sequence Diagram
 #### POS Sales Checkout & Atomic Stock Deduction Transaction (`FEAT-03`)
@@ -393,7 +499,7 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 
 - **Default Seed Data (Idempotent via `InitializeAsync`):** `admin` / `Admin@123` (hashed with PBKDF2-SHA256 + random 16-byte salt), `FullName = "System Administrator"`, `Role = UserRole.Admin`, `IsActive = true`.
 
-### Entity-Relationship Diagram (ERD — `FEAT-01`, `FEAT-02` & `FEAT-03`)
+### Entity-Relationship Diagram (ERD — 7 Tables: `FEAT-01` through `FEAT-04`)
 ```mermaid
 erDiagram
     StaffAccounts {
@@ -458,10 +564,34 @@ erDiagram
         decimal LineTotal
     }
 
+    StockReceipts {
+        int Id PK
+        string ReceiptCode UK
+        int StaffId FK
+        string SupplierName
+        string Notes
+        decimal TotalCost
+        datetime CreatedAtUtc
+    }
+
+    StockReceiptItems {
+        int Id PK
+        int StockReceiptId FK
+        int BookId FK
+        string BookIsbnSnapshot
+        string BookTitleSnapshot
+        int Quantity
+        decimal UnitCost
+        decimal LineTotal
+    }
+
     Categories ||--o{ Books : "categorizes (ON DELETE RESTRICT)"
     StaffAccounts ||--o{ SaleOrders : "processes (ON DELETE RESTRICT)"
     SaleOrders ||--|{ SaleOrderItems : "contains (ON DELETE CASCADE)"
     Books ||--o{ SaleOrderItems : "referenced by (ON DELETE RESTRICT)"
+    StaffAccounts ||--o{ StockReceipts : "creates (ON DELETE RESTRICT)"
+    StockReceipts ||--|{ StockReceiptItems : "contains (ON DELETE CASCADE)"
+    Books ||--o{ StockReceiptItems : "restocked by (ON DELETE RESTRICT)"
 ```
 
 ### Table: `Categories` (`FEAT-02`, EF Core 8 + SQLite)
@@ -527,8 +657,35 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 | `Quantity` | `int` | `NOT NULL` | Merged quantity purchased (`> 0`) |
 | `LineTotal` | `decimal` | `NOT NULL`, `Precision(18, 2)` | `UnitPriceSnapshot * Quantity` |
 
-- **Schema Initialization & Backward Compatibility (`BookstoreDatabaseInitializer`):** Runs `EnsureCreatedAsync` followed by idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL statements so existing local WPF SQLite databases from `FEAT-01`/`FEAT-02` automatically receive `Categories`, `Books`, `SaleOrders`, and `SaleOrderItems` without data loss. Fresh databases start with `0` categories, `0` books, and `0` sale orders.
-- `[TODO: Bổ sung ERD và schema các bảng StockReceipts, Customers sau FEAT-04..06 + CHÈN HÌNH 2.4]`
+### Table: `StockReceipts` (`FEAT-04`, EF Core 8 + SQLite)
+Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastructure/Persistence/BookstoreDbContext.cs`):
+
+| Column | CLR Type | Constraints & Configuration | Description |
+|---|---|---|---|
+| `Id` | `int` | `PRIMARY KEY`, Auto-increment (`ValueGeneratedOnAdd`) | Surrogate primary key |
+| `ReceiptCode` | `string` | `NOT NULL`, `MaxLength(40)`, `UNIQUE INDEX` (`IX_StockReceipts_ReceiptCode`) | Unique stock receipt code (`IMP-yyyyMMdd-XXXXXX`) |
+| `StaffId` | `int` | `NOT NULL`, `FOREIGN KEY` → `StaffAccounts(Id)` (`DeleteBehavior.Restrict`), `INDEX` (`IX_StockReceipts_StaffId`) | Admin who created the stock receipt |
+| `SupplierName` | `string` | `NOT NULL`, `MaxLength(150)` | Trimmed supplier name (2–150 chars) |
+| `Notes` | `string?` | `NULL` | Optional trimmed notes (`null` if blank) |
+| `TotalCost` | `decimal` | `NOT NULL`, `Precision(18, 2)` | Total procurement cost (`Sum(Quantity * UnitCost)`) |
+| `CreatedAtUtc` | `DateTime` | `NOT NULL`, `INDEX` (`IX_StockReceipts_CreatedAtUtc`) | UTC timestamp when stock receipt was committed |
+
+### Table: `StockReceiptItems` (`FEAT-04`, EF Core 8 + SQLite)
+Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastructure/Persistence/BookstoreDbContext.cs`):
+
+| Column | CLR Type | Constraints & Configuration | Description |
+|---|---|---|---|
+| `Id` | `int` | `PRIMARY KEY`, Auto-increment (`ValueGeneratedOnAdd`) | Surrogate primary key |
+| `StockReceiptId` | `int` | `NOT NULL`, `FOREIGN KEY` → `StockReceipts(Id)` (`DeleteBehavior.Cascade`), `INDEX` (`IX_StockReceiptItems_StockReceiptId`) | Parent stock receipt |
+| `BookId` | `int` | `NOT NULL`, `FOREIGN KEY` → `Books(Id)` (`DeleteBehavior.Restrict`), `INDEX` (`IX_StockReceiptItems_BookId`) | Reference to catalog book |
+| `BookIsbnSnapshot` | `string` | `NOT NULL`, `MaxLength(32)` | Immutable snapshot of book ISBN at stock-in time |
+| `BookTitleSnapshot` | `string` | `NOT NULL`, `MaxLength(200)` | Immutable snapshot of book title at stock-in time |
+| `Quantity` | `int` | `NOT NULL` | Quantity received (`> 0`) |
+| `UnitCost` | `decimal` | `NOT NULL`, `Precision(18, 2)` | Unit procurement cost (`> 0`) |
+| `LineTotal` | `decimal` | `NOT NULL`, `Precision(18, 2)` | `Quantity * UnitCost` |
+
+- **Schema Initialization & Backward Compatibility (`BookstoreDatabaseInitializer`):** Runs `EnsureCreatedAsync` followed by idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL statements across all **7 tables** (`StaffAccounts`, `Categories`, `Books`, `SaleOrders`, `SaleOrderItems`, `StockReceipts`, `StockReceiptItems`), so existing local WPF SQLite databases from `FEAT-01..03` automatically upgrade without data loss. Fresh databases start with `0` categories, `0` books, `0` sale orders, and `0` stock receipts.
+- `[CHÈN HÌNH 2.4: Sơ đồ ERD 7 bảng BookstorePOS]`
 
 ## User Interface (UI) Mockups
 `[TODO: Mockup màn hình Đăng nhập, Quầy POS, Quản lý Sách, Nhập kho, AI gợi ý + CHÈN HÌNH 2.5]`

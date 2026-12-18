@@ -15,6 +15,8 @@ public sealed class BookstoreDbContext : DbContext
     public DbSet<Book> Books => Set<Book>();
     public DbSet<SaleOrder> SaleOrders => Set<SaleOrder>();
     public DbSet<SaleOrderItem> SaleOrderItems => Set<SaleOrderItem>();
+    public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
+    public DbSet<StockReceiptItem> StockReceiptItems => Set<StockReceiptItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -263,6 +265,101 @@ public sealed class BookstoreDbContext : DbContext
             entity.HasOne(e => e.SaleOrder)
                 .WithMany(o => o.Items)
                 .HasForeignKey(e => e.SaleOrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Book)
+                .WithMany()
+                .HasForeignKey(e => e.BookId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StockReceipt>(entity =>
+        {
+            entity.ToTable("StockReceipts");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.ReceiptCode)
+                .IsRequired()
+                .HasMaxLength(40);
+
+            entity.Property(e => e.StaffId)
+                .IsRequired();
+
+            entity.Property(e => e.SupplierName)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            entity.Property(e => e.Notes)
+                .IsRequired(false);
+
+            entity.Property(e => e.TotalCost)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.CreatedAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(e => e.ReceiptCode)
+                .IsUnique()
+                .HasDatabaseName("IX_StockReceipts_ReceiptCode");
+
+            entity.HasIndex(e => e.StaffId)
+                .HasDatabaseName("IX_StockReceipts_StaffId");
+
+            entity.HasIndex(e => e.CreatedAtUtc)
+                .HasDatabaseName("IX_StockReceipts_CreatedAtUtc");
+
+            entity.HasOne(e => e.Staff)
+                .WithMany()
+                .HasForeignKey(e => e.StaffId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StockReceiptItem>(entity =>
+        {
+            entity.ToTable("StockReceiptItems");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.StockReceiptId)
+                .IsRequired();
+
+            entity.Property(e => e.BookId)
+                .IsRequired();
+
+            entity.Property(e => e.BookIsbnSnapshot)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.Property(e => e.BookTitleSnapshot)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.UnitCost)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.LineTotal)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.HasIndex(e => e.StockReceiptId)
+                .HasDatabaseName("IX_StockReceiptItems_StockReceiptId");
+
+            entity.HasIndex(e => e.BookId)
+                .HasDatabaseName("IX_StockReceiptItems_BookId");
+
+            entity.HasOne(e => e.StockReceipt)
+                .WithMany(r => r.Items)
+                .HasForeignKey(e => e.StockReceiptId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(e => e.Book)
