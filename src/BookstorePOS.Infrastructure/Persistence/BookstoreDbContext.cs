@@ -17,6 +17,8 @@ public sealed class BookstoreDbContext : DbContext
     public DbSet<SaleOrderItem> SaleOrderItems => Set<SaleOrderItem>();
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
     public DbSet<StockReceiptItem> StockReceiptItems => Set<StockReceiptItem>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerOrderRecord> CustomerOrderRecords => Set<CustomerOrderRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -365,6 +367,98 @@ public sealed class BookstoreDbContext : DbContext
             entity.HasOne(e => e.Book)
                 .WithMany()
                 .HasForeignKey(e => e.BookId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.ToTable("Customers");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.FullName)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            entity.Property(e => e.PhoneNumber)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.Property(e => e.NormalizedPhoneNumber)
+                .IsRequired()
+                .HasMaxLength(32);
+
+            entity.Property(e => e.Email)
+                .IsRequired(false)
+                .HasMaxLength(150);
+
+            entity.Property(e => e.LoyaltyPoints)
+                .IsRequired()
+                .ValueGeneratedNever();
+
+            entity.Property(e => e.TotalSpent)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.IsActive)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            entity.Property(e => e.CreatedAtUtc)
+                .IsRequired();
+
+            entity.Property(e => e.UpdatedAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(e => e.NormalizedPhoneNumber)
+                .IsUnique()
+                .HasDatabaseName("IX_Customers_NormalizedPhoneNumber");
+        });
+
+        modelBuilder.Entity<CustomerOrderRecord>(entity =>
+        {
+            entity.ToTable("CustomerOrderRecords");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(e => e.CustomerId)
+                .IsRequired();
+
+            entity.Property(e => e.SaleOrderId)
+                .IsRequired();
+
+            entity.Property(e => e.PointsRedeemed)
+                .IsRequired();
+
+            entity.Property(e => e.LoyaltyDiscountAmount)
+                .IsRequired()
+                .HasPrecision(18, 2);
+
+            entity.Property(e => e.PointsEarned)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAtUtc)
+                .IsRequired();
+
+            entity.HasIndex(e => e.CustomerId)
+                .HasDatabaseName("IX_CustomerOrderRecords_CustomerId");
+
+            entity.HasIndex(e => e.SaleOrderId)
+                .IsUnique()
+                .HasDatabaseName("IX_CustomerOrderRecords_SaleOrderId");
+
+            entity.HasOne(e => e.Customer)
+                .WithMany(c => c.OrderRecords)
+                .HasForeignKey(e => e.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.SaleOrder)
+                .WithOne()
+                .HasForeignKey<CustomerOrderRecord>(e => e.SaleOrderId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

@@ -174,6 +174,47 @@ internal static class BookstoreDatabaseInitializer
         """
         CREATE INDEX IF NOT EXISTS "IX_StockReceiptItems_BookId"
             ON "StockReceiptItems" ("BookId");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "Customers" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_Customers" PRIMARY KEY AUTOINCREMENT,
+            "FullName" TEXT NOT NULL,
+            "PhoneNumber" TEXT NOT NULL,
+            "NormalizedPhoneNumber" TEXT NOT NULL,
+            "Email" TEXT NULL,
+            "LoyaltyPoints" INTEGER NOT NULL DEFAULT 0,
+            "TotalSpent" TEXT NOT NULL,
+            "IsActive" INTEGER NOT NULL DEFAULT 1,
+            "CreatedAtUtc" TEXT NOT NULL,
+            "UpdatedAtUtc" TEXT NOT NULL
+        );
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_Customers_NormalizedPhoneNumber"
+            ON "Customers" ("NormalizedPhoneNumber");
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS "CustomerOrderRecords" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_CustomerOrderRecords" PRIMARY KEY AUTOINCREMENT,
+            "CustomerId" INTEGER NOT NULL,
+            "SaleOrderId" INTEGER NOT NULL,
+            "PointsRedeemed" INTEGER NOT NULL,
+            "LoyaltyDiscountAmount" TEXT NOT NULL,
+            "PointsEarned" INTEGER NOT NULL,
+            "CreatedAtUtc" TEXT NOT NULL,
+            CONSTRAINT "FK_CustomerOrderRecords_Customers_CustomerId"
+                FOREIGN KEY ("CustomerId") REFERENCES "Customers" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_CustomerOrderRecords_SaleOrders_SaleOrderId"
+                FOREIGN KEY ("SaleOrderId") REFERENCES "SaleOrders" ("Id") ON DELETE RESTRICT
+        );
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "IX_CustomerOrderRecords_CustomerId"
+            ON "CustomerOrderRecords" ("CustomerId");
+        """,
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_CustomerOrderRecords_SaleOrderId"
+            ON "CustomerOrderRecords" ("SaleOrderId");
         """
     ];
 
@@ -192,7 +233,7 @@ internal static class BookstoreDatabaseInitializer
         await using var context = new BookstoreDbContext(dbContextOptions);
         await context.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 
-        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01..03 SQLite database
+        // Ensure newly added tables/indexes exist even when opening a legacy FEAT-01..05 SQLite database
         // where EnsureCreatedAsync returns false because earlier tables already exist.
         foreach (var statement in IdempotentSchemaStatements)
         {

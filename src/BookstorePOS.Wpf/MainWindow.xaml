@@ -482,6 +482,106 @@
 
                                 <!-- Payment & Live Summary Form -->
                                 <StackPanel Grid.Row="2">
+                                    <!-- Member Lookup & Loyalty Redemption (FEAT-06) -->
+                                    <Border Background="#FFFDF5"
+                                            BorderBrush="#FFE082"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="8,7"
+                                            Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding MemberPhoneLookup, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                         Padding="6,4"
+                                                         ToolTip="Nhập SĐT khách hàng thành viên rồi nhấn Tìm TV hoặc Enter">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Return" Command="{Binding LookupMemberByPhoneCommand}" />
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+
+                                                <Button Grid.Column="2"
+                                                        Content="Tìm TV"
+                                                        Command="{Binding LookupMemberByPhoneCommand}"
+                                                        Height="28"
+                                                        Padding="10,0"
+                                                        Background="#F57C00"
+                                                        Foreground="White"
+                                                        FontWeight="SemiBold"
+                                                        BorderThickness="0"
+                                                        Cursor="Hand" />
+
+                                                <Button Grid.Column="3"
+                                                        Content="Khách lẻ"
+                                                        Command="{Binding ClearSelectedMemberCommand}"
+                                                        Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}"
+                                                        Height="28"
+                                                        Margin="6,0,0,0"
+                                                        Padding="8,0"
+                                                        Background="#ECEFF1"
+                                                        Foreground="#37474F"
+                                                        BorderBrush="#CFD8DC"
+                                                        Cursor="Hand" />
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding SelectedMemberDisplayText}"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#E65100"
+                                                       TextWrapping="Wrap" />
+
+                                            <Grid Margin="0,6,0,0"
+                                                  Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="88" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBlock Grid.Column="0"
+                                                           Text="Đổi điểm:"
+                                                           FontSize="11.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="#37474F"
+                                                           VerticalAlignment="Center" />
+
+                                                <TextBox Grid.Column="2"
+                                                         Text="{Binding PointsToRedeemText, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                         Padding="6,3" />
+
+                                                <Button Grid.Column="4"
+                                                        Content="Tối đa"
+                                                        Command="{Binding UseMaxPointsCommand}"
+                                                        Height="26"
+                                                        Padding="8,0"
+                                                        Background="#FFF3E0"
+                                                        Foreground="#E65100"
+                                                        FontWeight="SemiBold"
+                                                        BorderBrush="#FFCC80"
+                                                        Cursor="Hand" />
+
+                                                <TextBlock Grid.Column="5"
+                                                           Text="(1 điểm = 1.000 ₫)"
+                                                           FontSize="11"
+                                                           Foreground="#607D8B"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,0,0" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="2*" />
@@ -490,12 +590,12 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Tên khách hàng (tùy chọn)"
+                                            <TextBlock Text="Tên khách hàng (khách lẻ hoặc thành viên)"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Margin="0,0,0,3" />
                                             <TextBox Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                     IsEnabled="{Binding IsWalkInCustomer}"
                                                      Padding="6,5" />
                                         </StackPanel>
 
@@ -576,19 +676,29 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
 
                                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Tạm tính:" Foreground="#455A64" />
                                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Subtotal, Converter={StaticResource CurrencyVnd}}" FontWeight="SemiBold" />
 
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Giảm giá:" Foreground="#455A64" Margin="0,2,0,0" />
-                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiscountAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#C62828" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Giảm từ đổi điểm:" Foreground="#E65100" Margin="0,2,0,0" Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LoyaltyDiscountAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#E65100" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}" />
 
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Tổng thanh toán:" FontSize="14" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
-                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TotalAmount, Converter={StaticResource CurrencyVnd}}" FontSize="15" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Tổng giảm giá:" Foreground="#455A64" Margin="0,2,0,0" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiscountAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#C62828" FontWeight="SemiBold" Margin="0,2,0,0" />
 
-                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Tiền thối lại:" Foreground="#1B5E20" FontWeight="SemiBold" Margin="0,3,0,0" />
-                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ChangeAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#1B5E20" FontWeight="Bold" Margin="0,3,0,0" />
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Tổng thanh toán:" FontSize="14" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TotalAmount, Converter={StaticResource CurrencyVnd}}" FontSize="15" FontWeight="Bold" Foreground="#1E3A5F" Margin="0,4,0,0" />
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Điểm dự kiến tích (10k = 1đ):" Foreground="#1565C0" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Foreground="#1565C0" FontWeight="Bold" Margin="0,2,0,0" Visibility="{Binding HasSelectedMember, Converter={StaticResource BoolToVis}}">
+                                                <Run Text="+" /><Run Text="{Binding EstimatedPointsEarned, Mode=OneWay}" /><Run Text=" điểm" />
+                                            </TextBlock>
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Tiền thối lại:" Foreground="#1B5E20" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding ChangeAmount, Converter={StaticResource CurrencyVnd}}" Foreground="#1B5E20" FontWeight="Bold" Margin="0,3,0,0" />
                                         </Grid>
                                     </Border>
 
@@ -865,7 +975,396 @@
                 </Grid>
             </TabItem>
 
-            <!-- Tab 2: Books & Categories (Admin: Full CRUD, Cashier: Search & Lookup) -->
+            <!-- Tab 3: Customers & Loyalty (FEAT-06: Admin full CRUD, Cashier register/lookup/history) -->
+            <TabItem Header="Khách hàng" Padding="14,8">
+                <Grid Margin="16" DataContext="{Binding Customers}">
+                    <Grid.Resources>
+                        <converters:BindingProxy x:Key="CustomerProxy" Data="{Binding}" />
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Banners -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Border Background="#FDECEA"
+                                BorderBrush="#F5C6CB"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Margin="0,0,0,6"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       Foreground="#B71C1C"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Background="#E8F5E9"
+                                BorderBrush="#A5D6A7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="10,8"
+                                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVis}}">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Foreground="#1B5E20"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Role Scope Hint -->
+                    <Border Grid.Row="1"
+                            Background="#EFF6FF"
+                            BorderBrush="#BFDBFE"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="10,7"
+                            Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ScopeHintText}"
+                                   Foreground="#1E3A5F"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <!-- Main 2-Column Layout -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="330" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left: Search, Customer List & Selected Customer Purchase History -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="1.15*" />
+                                <RowDefinition Height="12" />
+                                <RowDefinition Height="1*" MinHeight="200" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Search Bar -->
+                            <Border Grid.Row="0"
+                                    Background="#F8FAFC"
+                                    BorderBrush="#DCE1E7"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBox Grid.Column="0"
+                                                 Text="{Binding SearchKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="8,6"
+                                                 ToolTip="Tìm theo họ tên, số điện thoại hoặc email">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Return" Command="{Binding SearchCustomersCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+
+                                        <CheckBox Grid.Column="2"
+                                                  Content="Hiển thị đã khóa"
+                                                  IsChecked="{Binding IncludeInactive}"
+                                                  VerticalAlignment="Center" />
+
+                                        <Button Grid.Column="4"
+                                                Content="Tìm kiếm"
+                                                Command="{Binding SearchCustomersCommand}"
+                                                Height="32"
+                                                Padding="14,0"
+                                                Background="#1E3A5F"
+                                                Foreground="White"
+                                                FontWeight="SemiBold"
+                                                BorderThickness="0"
+                                                Cursor="Hand" />
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding CustomerSummaryText}"
+                                               FontSize="12"
+                                               Foreground="#455A64"
+                                               Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Customers Grid -->
+                            <DataGrid Grid.Row="1"
+                                      ItemsSource="{Binding Customers}"
+                                      SelectedItem="{Binding SelectedCustomer}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      SelectionMode="Single"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      RowHeight="34"
+                                      BorderBrush="#DCE1E7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID"
+                                                        Binding="{Binding Id}"
+                                                        Width="46" />
+                                    <DataGridTextColumn Header="Họ và tên"
+                                                        Binding="{Binding FullName}"
+                                                        Width="1.3*" />
+                                    <DataGridTextColumn Header="Số điện thoại"
+                                                        Binding="{Binding PhoneNumber}"
+                                                        Width="118" />
+                                    <DataGridTextColumn Header="Email"
+                                                        Binding="{Binding Email}"
+                                                        Width="1.2*" />
+                                    <DataGridTextColumn Header="Điểm"
+                                                        Binding="{Binding LoyaltyPoints, StringFormat=N0}"
+                                                        Width="68" />
+                                    <DataGridTextColumn Header="Tổng chi tiêu"
+                                                        Binding="{Binding TotalSpent, Converter={StaticResource CurrencyVnd}}"
+                                                        Width="112" />
+                                    <DataGridTextColumn Header="Trạng thái"
+                                                        Binding="{Binding IsActive, Converter={StaticResource ActiveStatusText}}"
+                                                        Width="84" />
+                                    <DataGridTemplateColumn Header="Thao tác"
+                                                            Width="92"
+                                                            Visibility="{Binding Data.IsAdmin, Source={StaticResource CustomerProxy}, Converter={StaticResource BoolToVis}}">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding IsActive, Converter={StaticResource ActiveActionText}}"
+                                                        Command="{Binding Data.ToggleCustomerActiveCommand, Source={StaticResource CustomerProxy}}"
+                                                        CommandParameter="{Binding}"
+                                                        Padding="8,3"
+                                                        Margin="3"
+                                                        Background="#ECEFF1"
+                                                        Foreground="#1E3A5F"
+                                                        FontWeight="SemiBold"
+                                                        BorderBrush="#B0BEC5"
+                                                        Cursor="Hand" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <!-- Purchase History Panel -->
+                            <Border Grid.Row="3"
+                                    Background="#F8FAFC"
+                                    BorderBrush="#DCE1E7"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,6">
+                                        <TextBlock Text="Lịch sử mua hàng của thành viên đang chọn"
+                                                   FontSize="14"
+                                                   FontWeight="Bold"
+                                                   Foreground="#1E3A5F" />
+                                        <TextBlock Text="{Binding PurchaseHistorySummaryText}"
+                                                   FontSize="12"
+                                                   Foreground="#455A64"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <Grid Grid.Row="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="1*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <DataGrid Grid.Column="0"
+                                                  ItemsSource="{Binding PurchaseHistory}"
+                                                  SelectedItem="{Binding SelectedHistoryOrder}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  SelectionMode="Single"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowHeight="30"
+                                                  BorderBrush="#DCE1E7"
+                                                  Background="White">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Mã HĐ"
+                                                                    Binding="{Binding OrderCode}"
+                                                                    Width="132" />
+                                                <DataGridTextColumn Header="Ngày giờ"
+                                                                    Binding="{Binding CreatedAtUtc, Converter={StaticResource UtcToLocalDateTime}}"
+                                                                    Width="128" />
+                                                <DataGridTextColumn Header="Giảm giá"
+                                                                    Binding="{Binding DiscountAmount, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="86" />
+                                                <DataGridTextColumn Header="Thanh toán"
+                                                                    Binding="{Binding TotalAmount, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="*" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+
+                                        <DataGrid Grid.Column="2"
+                                                  ItemsSource="{Binding SelectedHistoryOrderItems}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  SelectionMode="Single"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowHeight="30"
+                                                  BorderBrush="#DCE1E7"
+                                                  Background="White">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Tên sách"
+                                                                    Binding="{Binding Title}"
+                                                                    Width="*" />
+                                                <DataGridTextColumn Header="SL"
+                                                                    Binding="{Binding Quantity}"
+                                                                    Width="38" />
+                                                <DataGridTextColumn Header="Thành tiền"
+                                                                    Binding="{Binding LineTotal, Converter={StaticResource CurrencyVnd}}"
+                                                                    Width="92" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- Right: Register Member (Admin & Cashier) & Edit Member (Admin Only) -->
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <!-- Register New Member Card -->
+                                <Border Background="#F8FAFC"
+                                        BorderBrush="#DCE1E7"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="14"
+                                        Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="Đăng ký thành viên mới"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   Foreground="#1E3A5F"
+                                                   Margin="0,0,0,10" />
+
+                                        <TextBlock Text="Họ và tên (2–150 ký tự)"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding NewFullName, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Số điện thoại (9–15 chữ số, duy nhất)"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding NewPhoneNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Email (tùy chọn)"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding NewEmail, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,12" />
+
+                                        <Button Content="Đăng ký thành viên"
+                                                Command="{Binding CreateCustomerCommand}"
+                                                Height="34"
+                                                Background="#1B5E20"
+                                                Foreground="White"
+                                                FontWeight="SemiBold"
+                                                BorderThickness="0"
+                                                Cursor="Hand" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Edit Selected Member Card (Admin ONLY) -->
+                                <Border Background="#FFFDF7"
+                                        BorderBrush="#E2E8F0"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="14"
+                                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="Chỉnh sửa hồ sơ (Admin)"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   Foreground="#1E3A5F"
+                                                   Margin="0,0,0,4" />
+
+                                        <TextBlock Text="Điểm tích lũy và tổng chi tiêu luôn được bảo toàn khi cập nhật hồ sơ."
+                                                   FontSize="11.5"
+                                                   Foreground="#607D8B"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,10" />
+
+                                        <TextBlock Text="Họ và tên"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding EditFullName, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding HasSelectedCustomer}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Số điện thoại"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding EditPhoneNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding HasSelectedCustomer}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Email (tùy chọn)"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,3" />
+                                        <TextBox Text="{Binding EditEmail, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding HasSelectedCustomer}"
+                                                 Padding="7,5"
+                                                 Margin="0,0,0,8" />
+
+                                        <CheckBox Content="Đang hoạt động"
+                                                  IsChecked="{Binding EditIsActive}"
+                                                  IsEnabled="{Binding HasSelectedCustomer}"
+                                                  Margin="0,0,0,12" />
+
+                                        <Button Content="Lưu thay đổi"
+                                                Command="{Binding UpdateCustomerCommand}"
+                                                Height="34"
+                                                Background="#1E3A5F"
+                                                Foreground="White"
+                                                FontWeight="SemiBold"
+                                                BorderThickness="0"
+                                                Cursor="Hand" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 4: Books & Categories (Admin: Full CRUD, Cashier: Search & Lookup) -->
             <TabItem Header="Sách &amp; Thể loại" Padding="14,8">
                 <Grid Margin="16" DataContext="{Binding Catalog}">
                     <Grid.Resources>

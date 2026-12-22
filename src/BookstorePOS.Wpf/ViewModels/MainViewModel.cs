@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using BookstorePOS.Domain.Contracts.Ai;
 using BookstorePOS.Domain.Contracts.Auth;
 using BookstorePOS.Domain.Contracts.Catalog;
+using BookstorePOS.Domain.Contracts.Customers;
 using BookstorePOS.Domain.Contracts.Inventory;
 using BookstorePOS.Domain.Contracts.Pos;
 using BookstorePOS.Domain.Enums;
@@ -12,7 +13,7 @@ namespace BookstorePOS.Wpf.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
-    private const int InventoryTabIndex = 3;
+    private const int InventoryTabIndex = 4;
     private static readonly TimeSpan BackgroundMonitorInterval = TimeSpan.FromSeconds(30);
 
     private readonly IAuthService _authService;
@@ -43,6 +44,7 @@ public sealed class MainViewModel : ViewModelBase
         IInventoryService inventoryService,
         ILowStockMonitor lowStockMonitor,
         IAiAssistantService aiAssistantService,
+        ICustomerService customerService,
         Dispatcher? uiDispatcher = null)
     {
         CurrentSession = currentSession ?? throw new ArgumentNullException(nameof(currentSession));
@@ -54,12 +56,14 @@ public sealed class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(inventoryService);
         _lowStockMonitor = lowStockMonitor ?? throw new ArgumentNullException(nameof(lowStockMonitor));
         ArgumentNullException.ThrowIfNull(aiAssistantService);
+        ArgumentNullException.ThrowIfNull(customerService);
         _uiDispatcher = uiDispatcher ?? System.Windows.Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         IsAdmin = _authService.HasPermission(currentSession, UserRole.Admin);
         Catalog = new CatalogViewModel(currentSession, authService, categoryService, bookService);
-        Pos = new PosViewModel(currentSession, bookService, posOrderService, aiAssistantService);
+        Pos = new PosViewModel(currentSession, bookService, posOrderService, aiAssistantService, customerService);
         OrderHistory = new OrderHistoryViewModel(currentSession, authService, posOrderService);
+        Customers = new CustomerViewModel(currentSession, authService, customerService);
         Inventory = new InventoryViewModel(currentSession, authService, bookService, inventoryService, lowStockMonitor);
         AiInsights = new AiInsightsViewModel(currentSession, authService, aiAssistantService);
 
@@ -102,6 +106,7 @@ public sealed class MainViewModel : ViewModelBase
     public CatalogViewModel Catalog { get; }
     public PosViewModel Pos { get; }
     public OrderHistoryViewModel OrderHistory { get; }
+    public CustomerViewModel Customers { get; }
     public InventoryViewModel Inventory { get; }
     public AiInsightsViewModel AiInsights { get; }
 
@@ -140,8 +145,8 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     public string RoleSummaryText => IsAdmin
-        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, Nhập kho, Phân tích AI & Xu hướng, quản lý Nhân viên và vận hành quầy POS."
-        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu Sách, theo dõi cảnh báo sắp hết hàng và vận hành quầy POS kèm Trợ lý AI gợi ý sách; các khu vực quản trị bị ẩn.";
+        ? "Bạn đang đăng nhập với quyền Quản trị viên (Admin): toàn quyền quản lý Sách & Thể loại, Khách hàng thành viên, Nhập kho, Phân tích AI & Xu hướng, quản lý Nhân viên và vận hành quầy POS."
+        : "Bạn đang đăng nhập với quyền Thu ngân (Cashier): tra cứu Sách, đăng ký & tích/đổi điểm Khách hàng thành viên, theo dõi cảnh báo sắp hết hàng và vận hành quầy POS kèm Trợ lý AI gợi ý sách; các khu vực quản trị bị ẩn.";
 
     public IReadOnlyList<UserRole> AvailableRoles { get; }
     public ObservableCollection<StaffDto> StaffList { get; }
@@ -225,6 +230,7 @@ public sealed class MainViewModel : ViewModelBase
         await Catalog.InitializeAsync();
         await Pos.InitializeAsync();
         await OrderHistory.InitializeAsync();
+        await Customers.InitializeAsync();
         await Inventory.InitializeAsync();
 
         if (IsAdmin)
@@ -267,6 +273,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         await Catalog.RefreshBooksAfterSaleAsync();
         await OrderHistory.LoadOrdersAsync();
+        await Customers.RefreshAsync();
         if (IsAdmin)
         {
             await Inventory.RefreshBooksAsync();
