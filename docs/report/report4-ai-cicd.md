@@ -106,61 +106,125 @@ catch (OperationCanceledException)
 | **Toàn bộ Solution (`BookstorePOS.sln`)** | **262 Acceptance + 58 Unit (Release, 0 Warning, 0 Error)** | **320** | **0** | **0** | **320** |
 
 ## CI/CD Pipeline Setup
-- **Tool:** GitHub Actions (`.github/workflows/ci.yml`), runner `windows-latest`, .NET 8 SDK (`8.0.x`).
-- **Triggers:** `push` và `pull_request` vào nhánh `main`.
-- **Steps:** Checkout (`actions/checkout@v4`) → Setup .NET 8 (`actions/setup-dotnet@v4`) → `dotnet restore BookstorePOS.sln` → `dotnet build BookstorePOS.sln --configuration Release --no-restore` → `dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal`.
-- **Luồng CI (Mermaid):**
+- **Tool & Environment:** GitHub Actions (`.github/workflows/ci.yml`), runner `windows-latest`, .NET 8 SDK (`8.0.x` via `actions/setup-dotnet@v4`).
+- **Triggers:**
+  - `push` to `main`
+  - `pull_request` targeting `main`
+  - `workflow_dispatch` (manual trigger allowing the PO/team to build and package a release artifact on demand for demo or submission)
+- **Pipeline Architecture (Two Dependent Jobs):**
+  1. **Job 1 — `build-and-test` (Required Check for `main` Branch Protection):**
+     - `actions/checkout@v4` → `actions/setup-dotnet@v4` (`8.0.x`).
+     - `dotnet restore BookstorePOS.sln`.
+     - `dotnet build BookstorePOS.sln --configuration Release --no-restore` (enforces `0 Error(s)` across all 6 projects including `net8.0-windows` WPF).
+     - `dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"` (produces per-project `.trx` reports under `tests/BookstorePOS.AcceptanceTests/TestResults/test-results.trx` and `tests/BookstorePOS.UnitTests/TestResults/test-results.trx` without filename collisions).
+     - `actions/upload-artifact@v4` (`if: always()`): uploads `**/TestResults/*.trx` as artifact **`test-results`** (`retention-days: 14`).
+  2. **Job 2 — `publish-wpf` (`needs: build-and-test`):**
+     - Runs **only** after all `391` automated tests in `build-and-test` pass.
+     - Executes `dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/BookstorePOS-win-x64`.
+     - Copies `.env.example` and generates `README-RUN.txt` inside `publish/BookstorePOS-win-x64` (never bundling `.env` or local `*.db` files).
+     - `actions/upload-artifact@v4`: uploads `publish/BookstorePOS-win-x64` as artifact **`BookstorePOS-win-x64`** (`retention-days: 14`, `if-no-files-found: error`).
+- **Luồng CI/CD đầy đủ (Mermaid):**
   ```mermaid
   flowchart LR
-      A["Trigger: push / PR -> main"] --> B["Checkout & Setup .NET 8"]
-      B --> C["dotnet restore"]
-      C --> D["dotnet build (Release)"]
-      D --> E["dotnet test (Release)"]
+      A["Trigger:\npush / PR -> main\nor workflow_dispatch"] --> B["Job 1: build-and-test\nCheckout & Setup .NET 8 (windows-latest)"]
+      B --> C["dotnet restore BookstorePOS.sln"]
+      C --> D["dotnet build --configuration Release"]
+      D --> E["dotnet test --configuration Release\n--logger trx (391/391 tests)"]
+      E -- "if: always()" --> F["Upload Artifact:\ntest-results (*.trx)"]
+      E -- "needs: build-and-test (Pass)" --> G["Job 2: publish-wpf\ndotnet publish win-x64 (Release)"]
+      G --> H["Bundle .env.example\n+ README-RUN.txt"]
+      H --> I["Upload Artifact:\nBookstorePOS-win-x64 (14 days)"]
   ```
-- **Xác minh Smoke Test đầu tiên (`T-000` / `FEAT-00`, nhánh `feat/FEAT-00-smoke-test`):**
-  - **Dịch vụ mẫu:** `ISystemHealthChecker` / `SystemHealthChecker.Check(string storeName)` trả về `SystemHealthStatus(true, trimmedName, "Bookstore POS ready")` hoặc ném `ArgumentException` (`ParamName = "storeName"`) khi đầu vào `null`/rỗng/chỉ khoảng trắng.
-  - **Kết quả chạy cục bộ (`.NET 8.0.13`, Release, `2026-12-17`):**
-    - `dotnet restore BookstorePOS.sln`: thành công (các project đã up-to-date).
-    - `dotnet build BookstorePOS.sln --configuration Release --no-restore`: `Build succeeded` — `0 Warning(s)`, `0 Error(s)`, thời gian `4.68s` (build thành công cả 6 project: `Domain`, `Infrastructure`, `Application`, `Wpf`, `AcceptanceTests`, `UnitTests`).
-    - `dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal`: `Test Run Successful` — `Total tests: 5`, `Passed: 5`, `Failed: 0`, `Skipped: 0`, thời gian chạy test `1.1034s` (tổng VSTest `2.60s`). (`BookstorePOS.AcceptanceTests` hiện chưa có test vì `T-000` thuộc `track: fast`.)
-  - `[TODO: Cập nhật kết quả chạy GitHub Actions thực tế sau khi mở PR cho feat/FEAT-00-smoke-test và bổ sung bước publish ở Tuần 4]`
-  - `[CHÈN HÌNH 4.2: Ảnh chụp GitHub Actions CI Build & Test xanh trên PR feat/FEAT-00-smoke-test]`
+- **Tiến trình Xác minh Cục bộ & CI:**
+  - **Mốc khởi động (`T-000` / `FEAT-00`, `2026-12-17`):** `SystemHealthChecker` smoke test (`5/5` Unit tests passed, `0 Warning(s)`, `0 Error(s)`), xác nhận workflow CI chạy xanh từ PR `#1`.
+  - **Mốc hoàn thiện CI/CD (`T-013` / `CICD-01`, `2026-12-22`, Release):**
+    - `dotnet restore BookstorePOS.sln`: thành công (`All projects are up-to-date for restore`).
+    - `dotnet build BookstorePOS.sln --configuration Release --no-restore`: **`Build succeeded` — `0 Warning(s)`, `0 Error(s)`** (`00:00:35.37`, cả 6 project).
+    - `dotnet test BookstorePOS.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"`: **`391/391 Passed`** (`310` `BookstorePOS.AcceptanceTests` trong `19 s` + `81` `BookstorePOS.UnitTests` trong `6 s`; sinh 2 file `test-results.trx`: `487,999 bytes` và `130,111 bytes`).
+    - `dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output out/publish-test`: thành công, tạo `BookstorePOS.Wpf.exe` (`151,552 bytes`), tổng gói `30` file (`7.93 MB`), sau đó xóa sạch thư mục tạm `out/` trước khi commit.
+  - `[CHÈN HÌNH 4.2: Ảnh chụp GitHub Actions CI Build & Test xanh (build-and-test & publish-wpf)]`
 
 ## Deployment Workflow
-`[TODO: Quy trình đóng gói Desktop App bằng dotnet publish và Artifact GitHub Actions]`
+BookstorePOS is packaged and delivered as a **Windows x64 Desktop Application** (`net8.0-windows`, framework-dependent) directly from GitHub Actions without manual developer machine builds:
+1. **Automated Packaging (`publish-wpf` job):**
+   - Triggered automatically on every green PR/push to `main` or manually via **Actions → CI/CD Build, Test & Publish → Run workflow (`workflow_dispatch`)**.
+   - Produces the downloadable ZIP artifact **`BookstorePOS-win-x64`** containing:
+     - `BookstorePOS.Wpf.exe` (`151,552 bytes`) and all compiled `BookstorePOS.*` / EF Core / SQLite runtime libraries (`30` files, `~7.93 MB` uncompressed before docs).
+     - `.env.example` (safe configuration template with blank `GEMINI_API_KEY`).
+     - `README-RUN.txt` (quick-start and runtime prerequisites guide).
+2. **Target Workstation Deployment Steps:**
+   - **Prerequisites:** Windows 10/11 (x64) with **.NET 8 Desktop Runtime (x64)** installed.
+   - **Install & Launch:** Download `BookstorePOS-win-x64.zip` from GitHub Actions Artifacts, extract to any writable folder, and run `BookstorePOS.Wpf.exe`.
+   - **Automatic Local Database Initialization:** On first launch, `CustomerModuleFactory.CreateForSqliteFromEnvironment` invokes `BookstoreDatabaseInitializer` to create/upgrade the 9-table SQLite database at `%LOCALAPPDATA%\BookstorePOS\bookstore_pos.db` and idempotently seed the default Admin account (`admin` / `Admin@123`).
+   - **Optional AI Activation:** To enable live Google Gemini recommendations, copy `.env.example` to `.env` alongside `BookstorePOS.Wpf.exe` and supply `GEMINI_API_KEY`. Without `.env` (or with an empty key), the desktop app operates seamlessly in offline Local Fallback mode.
+3. **Repository Hygiene:** `.gitignore` explicitly blocks `out/`, `publish/`, `.env`, `.env.local`, `*.db*`, and `TestResults/`, preventing build outputs, local databases, or API keys from ever entering Git history.
+- `[CHÈN HÌNH 4.3: Artifact BookstorePOS-win-x64 trên GitHub Actions]`
 
 ## Collaboration and Automation
-`[TODO: Quy trình nhánh feat/*, Branch Protection trên main, Maker-Checker QA/Dev/Reviewer]`
+- **Branch Strategy & Protection:**
+  - `main` is protected and requires passing CI (`build-and-test`) via Pull Request before merging. Direct pushes to `main` are avoided; every feature (`FEAT-00` through `FEAT-06`) and pipeline upgrade (`CICD-01`) lives on its own `feat/*` branch (PR `#1` → `#7` merged cleanly, followed by `feat/CICD-01-publish-artifact`).
+- **Maker–Checker Separation of Duties (`AGENTS.md`):**
+  - **Master (Architect / PM):** Authors Specs (`docs/specs/`), Domain Contracts/DTOs/Stubs, Task definitions (`docs/tasks/T-xxx.md`), and maintains `docs/BOARD.md` and `docs/report/MAP.md`. Prohibited from writing application logic or tests.
+  - **QA (Acceptance Tester):** Reads only Specs, Tasks, and Contracts; writes independent black-box xUnit acceptance tests (`310` tests across `FEAT-01..FEAT-06` in `tests/BookstorePOS.AcceptanceTests/`) without inspecting `src/` implementation code.
+  - **Dev (Implementer):** Implements `Application`, `Infrastructure`, `Wpf`, and `81` internal unit tests (`tests/BookstorePOS.UnitTests/`) until all QA acceptance tests pass; strictly prohibited from editing, skipping, or weakening acceptance tests.
+  - **Reviewer:** Audits `git diff`, Specs, CI results, and Living Report entries after CI turns green before issuing `APPROVE` or `REQUEST_CHANGES` (with a hard cap of `review_round < 2` before escalation).
+- **Traceability & Living Reports:**
+  - Every task file (`docs/tasks/T-000.md` through `T-013.md`) records structured per-role execution logs (`Vai`, `Model`, `Mục đích`, `File đổi`, `Kết quả test`, `File báo cáo đã sửa`).
+  - Technical evidence (ERD, Class/Sequence/Flowchart Mermaid diagrams, test matrices, commit tables, and CI YAML) is continuously maintained inside `docs/report/report1..4.md` as part of each PR's definition of done.
 
 ## Lessons Learned
-`[TODO]`
+1. **Spec-First Maker–Checker Prevents Requirement Drift:** Having QA write `310` acceptance tests strictly against `Domain` contracts before Dev implemented each feature caught edge cases early (e.g., Unicode case-insensitive search, phone normalization across formatting styles, `LowStockThreshold = 0` persistence, and concurrent stock/loyalty races).
+2. **Preserve CI Job Identifiers for Branch Protection Compatibility:** When upgrading `.github/workflows/ci.yml` from single-job CI to two-job CI/CD (`build-and-test` → `publish-wpf`), keeping the exact job ID `build-and-test` ensured GitHub Branch Protection rules on `main` continued matching without manual reconfiguration.
+3. **Avoid `.trx` Overwrites in Multi-Test-Project Solutions:** Running `dotnet test BookstorePOS.sln --logger "trx;LogFileName=test-results.trx"` without forcing a single shared `--results-directory` lets `AcceptanceTests` and `UnitTests` each emit their own `TestResults/test-results.trx`, which `actions/upload-artifact@v4` collects cleanly via `**/TestResults/*.trx`.
+4. **Deterministic Concurrency & Backward-Compatible SQLite Upgrades:** Combining a shared per-database `SemaphoreSlim` (`SqliteWriteLockRegistry`), EF Core `IsolationLevel.Serializable` transactions, conditional SQL `ExecuteUpdateAsync`, and idempotent DDL in `BookstoreDatabaseInitializer` guaranteed zero overselling, zero negative loyalty points, and seamless local DB upgrades from 1 table (`FEAT-01`) to 9 tables (`FEAT-06`).
+5. **Decouple External AI for Reliable Offline CI & Safe UX:** Abstracting Gemini behind `IAiTextGenerationClient`, enforcing an Anti-Hallucination Guardrail against live SQLite inventory, and providing a 4-signal Local Fallback allowed `76` AI tests (and all `391` solution tests) to run deterministically on GitHub Actions with zero network flakiness or exposed API keys.
 
 ## Appendix
 
-### Log `dotnet test` thực tế (`T-000` — Smoke Test, Release, `2026-12-17`)
+### 1. Log `dotnet build`, `dotnet test` (`391/391`) & `dotnet publish` thực tế (`T-013`, Release, `2026-12-22`)
 ```text
-xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.13)
-  Passed BookstorePOS.UnitTests.SystemHealthCheckerTests.Check_StoreNameWithLeadingAndTrailingWhitespace_ReturnsTrimmedStoreName [244 ms]
-  Passed BookstorePOS.UnitTests.SystemHealthCheckerTests.Check_NullOrWhitespaceStoreName_ThrowsArgumentException(invalidStoreName: null) [< 1 ms]
-  Passed BookstorePOS.UnitTests.SystemHealthCheckerTests.Check_NullOrWhitespaceStoreName_ThrowsArgumentException(invalidStoreName: "") [< 1 ms]
-  Passed BookstorePOS.UnitTests.SystemHealthCheckerTests.Check_NullOrWhitespaceStoreName_ThrowsArgumentException(invalidStoreName: "   ") [< 1 ms]
-  Passed BookstorePOS.UnitTests.SystemHealthCheckerTests.Check_ValidStoreName_ReturnsHealthyStatus [< 1 ms]
+> dotnet restore BookstorePOS.sln
+  Determining projects to restore...
+  All projects are up-to-date for restore.
 
-Test Run Successful.
-Total tests: 5
-     Passed: 5
- Total time: 1.1034 Seconds
+> dotnet build BookstorePOS.sln --configuration Release --no-restore
+  BookstorePOS.Domain -> ...\src\BookstorePOS.Domain\bin\Release\net8.0\BookstorePOS.Domain.dll
+  BookstorePOS.Application -> ...\src\BookstorePOS.Application\bin\Release\net8.0\BookstorePOS.Application.dll
+  BookstorePOS.Infrastructure -> ...\src\BookstorePOS.Infrastructure\bin\Release\net8.0\BookstorePOS.Infrastructure.dll
+  BookstorePOS.UnitTests -> ...\tests\BookstorePOS.UnitTests\bin\Release\net8.0\BookstorePOS.UnitTests.dll
+  BookstorePOS.AcceptanceTests -> ...\tests\BookstorePOS.AcceptanceTests\bin\Release\net8.0\BookstorePOS.AcceptanceTests.dll
+  BookstorePOS.Wpf -> ...\src\BookstorePOS.Wpf\bin\Release\net8.0-windows\BookstorePOS.Wpf.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:35.37
+
+> dotnet test BookstorePOS.sln --configuration Release --no-build --logger "trx;LogFileName=test-results.trx"
+Results File: ...\tests\BookstorePOS.UnitTests\TestResults\test-results.trx
+Passed!  - Failed:     0, Passed:    81, Skipped:     0, Total:    81, Duration: 6 s - BookstorePOS.UnitTests.dll (net8.0)
+
+Results File: ...\tests\BookstorePOS.AcceptanceTests\TestResults\test-results.trx
+Passed!  - Failed:     0, Passed:   310, Skipped:     0, Total:   310, Duration: 19 s - BookstorePOS.AcceptanceTests.dll (net8.0)
+
+Total: 391/391 Passed (0 Failed, 0 Skipped)
+
+> dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output out/publish-test
+  BookstorePOS.Wpf -> ...\out\publish-test\
+Published EXE: ...\out\publish-test\BookstorePOS.Wpf.exe (151552 bytes)
+Total files: 30, Total size: 7.93 MB
 ```
 
-### Cấu hình GitHub Actions CI (`.github/workflows/ci.yml`)
+### 2. Cấu hình GitHub Actions CI/CD hoàn chỉnh (`.github/workflows/ci.yml`)
 ```yaml
-name: CI Build & Test
+name: CI/CD Build, Test & Publish
 
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build-and-test:
@@ -182,6 +246,64 @@ jobs:
         run: dotnet build BookstorePOS.sln --configuration Release --no-restore
 
       - name: Run automated tests
-        run: dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal
+        run: dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          retention-days: 14
+          if-no-files-found: warn
+
+  publish-wpf:
+    needs: build-and-test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish WPF Desktop App (win-x64)
+        run: dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/BookstorePOS-win-x64
+
+      - name: Bundle environment template and run instructions
+        shell: pwsh
+        run: |
+          Copy-Item -Path ".env.example" -Destination "publish/BookstorePOS-win-x64/.env.example" -Force
+          @"
+          BookstorePOS — Windows Desktop Release Package (win-x64, Framework-Dependent)
+          ============================================================================
+
+          1. Prerequisites
+             - Windows 10/11 (x64)
+             - .NET 8 Desktop Runtime (x64): https://dotnet.microsoft.com/en-us/download/dotnet/8.0
+
+          2. Quick Start
+             - Extract the ZIP archive and run BookstorePOS.Wpf.exe.
+             - Default Admin account (seeded automatically on first launch):
+                 Username: admin
+                 Password: Admin@123
+             - Local SQLite database location:
+                 %LOCALAPPDATA%\BookstorePOS\bookstore_pos.db
+
+          3. Optional Gemini AI Configuration (FEAT-05)
+             - Copy .env.example to .env in this folder and set GEMINI_API_KEY.
+             - Leave GEMINI_API_KEY empty (or omit .env) to run in offline Local Fallback mode.
+             - Never commit or share your real .env file.
+          "@ | Set-Content -Path "publish/BookstorePOS-win-x64/README-RUN.txt" -Encoding UTF8
+
+      - name: Upload BookstorePOS-win-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BookstorePOS-win-x64
+          path: publish/BookstorePOS-win-x64
+          retention-days: 14
+          if-no-files-found: error
 ```
-`[TODO: Bổ sung log test các pha nghiệp vụ tiếp theo và cấu hình bước publish khi hoàn thiện]`

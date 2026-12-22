@@ -7,8 +7,8 @@
 - `T-005` & `T-006` (`FEAT-03`): POS Counter Sales, Atomic EF Core Stock Deduction Transaction, Order History RBAC & Receipt Export (`SaleOrders`/`SaleOrderItems`, `PosOrderService`, `EfPosOrderRepository`, `PosModuleFactory`, WPF POS & Order History MVVM tabs + `ReceiptWindow`) — **Done** (PR #4 merged).
 - `T-007` & `T-008` (`FEAT-04`): Inventory Stock-In Transactions & Multithreaded Low-Stock Alert Monitoring (`StockReceipts`/`StockReceiptItems`, `InventoryService`, `EfInventoryRepository`, `LowStockMonitor`, `SqliteWriteLockRegistry`, `InventoryModuleFactory`, WPF header alert badge + Inventory & Alerts MVVM tab) — **Done** (PR #5 merged).
 - `T-009` & `T-010` (`FEAT-05` & `FEAT-07`): AI Counter Book Recommendation Assistant & Smart Sales Trend Analysis (`AiAssistantService`, `AiResponseParser`, `EfAiDataRepository`, `EnvFileLoader`, `GeminiRestAiClient`, `AiModuleFactory`, Anti-Hallucination Guardrail, Hybrid Local Fallback, WPF POS AI panel + Admin AI Insights tab) — **Done** (PR #6 merged).
-- `T-011` & `T-012` (`FEAT-06`): Customer Membership, Atomic Loyalty Points Redemption/Earning & Counter Purchase History (EF Core 9-table schema `Customers` + `CustomerOrderRecords`, `CustomerService`, `EfCustomerRepository`, `CustomerModuleFactory`, WPF **Khách hàng** MVVM tab & POS loyalty checkout) — **Implemented & Verified (`in_review`)**.
-- `[TODO: Cập nhật đóng gói CI/CD dotnet publish và hoàn thiện 4 báo cáo .docx cuối pha]`
+- `T-011` & `T-012` (`FEAT-06`): Customer Membership, Atomic Loyalty Points Redemption/Earning & Counter Purchase History (EF Core 9-table schema `Customers` + `CustomerOrderRecords`, `CustomerService`, `EfCustomerRepository`, `CustomerModuleFactory`, WPF **Khách hàng** MVVM tab & POS loyalty checkout) — **Done** (PR #7 merged).
+- `T-013` (`CICD-01`): GitHub Actions CI/CD upgrade with `.trx` test artifact (`test-results`) and automated `win-x64` WPF desktop packaging (`publish-wpf` → `BookstorePOS-win-x64`), local `dotnet publish` verification, and Living Report completion — **Implemented & Verified (`in_review`)**.
 
 ## Implemented Features
 ### `FEAT-01`: Authentication, Role-Based Access Control (`Admin`/`Cashier`) & Staff Management
@@ -162,18 +162,29 @@
   - **Solution:** `EfCustomerRepository.CreateMemberOrderAtomicAsync` acquires the shared `SqliteWriteLockRegistry` lock and runs a single `IsolationLevel.Serializable` transaction combining conditional SQL `ExecuteUpdateAsync` (`WHERE Id = @id AND IsActive = 1 AND LoyaltyPoints >= @redeem` with integer delta `pointsEarned - pointsToRedeem`) and exact C# `decimal` `TotalSpent` calculation, verified under `Task.WhenAll` concurrency across both single and distinct environment instances.
 
 ## Git Commit History
-- Branch `feat/FEAT-01-auth-staff` (`T-001` QA Acceptance Tests → `T-002` Dev Implementation → PR #2 merged).
-- Branch `feat/FEAT-02-books-categories` (`T-003` QA Acceptance Tests → `T-004` Dev Implementation → PR #3 merged).
-- Branch `feat/FEAT-03-pos-sales` (`T-005` QA Acceptance Tests → `T-006` Dev Implementation → PR #4 merged).
-- Branch `feat/FEAT-04-inventory-alerts` (`T-007` QA Acceptance Tests → `T-008` Dev Implementation → PR #5 merged).
-- Branch `feat/FEAT-05-ai-assistant` (`T-009` QA Acceptance Tests → `T-010` Dev Implementation → PR #6 merged).
-- Branch `feat/FEAT-06-customers-loyalty` (`T-011` QA Acceptance Tests → `T-012` Dev Implementation).
-- `[TODO: Bổ sung bằng chứng commit / PR đầy đủ của từng thành viên cuối Tuần 3]`
+Recorded directly from `git log` on repository `BookstorePOS` (all feature PRs merged into protected `main` after passing GitHub Actions CI):
+
+| PR / Phase | Branch | Merge / Head Commit | Date | Key Commits & Milestones (from `git log`) |
+|---|---|---|---|---|
+| **Phase 0** | `main` | `475db55` | 2026-12-17 | `475db55` — Scaffold `.NET 8` solution (`BookstorePOS.sln`), docs, `.github/workflows/ci.yml`, role prompts, and `T-000` stub |
+| **PR #1 (`FEAT-00`)** | `feat/FEAT-00-smoke-test` | `de0506a` | 2026-12-17 | `7b01709` (`T-000` Dev) — `SystemHealthChecker` smoke test (`5/5` unit tests) & initial CI verification |
+| **PR #2 (`FEAT-01`)** | `feat/FEAT-01-auth-staff` | `f547bba` | 2026-12-17 | `20a0d6c` (Master spec/contracts) → `0b52a43` (`T-001` QA acceptance tests) → `69fabc3` → `9740799` (`T-002` Dev: Auth, PBKDF2-SHA256, Staff, EF Core SQLite, WPF MVVM; `75/75` pass) |
+| **PR #3 (`FEAT-02`)** | `feat/FEAT-02-books-categories` | `4a3bb74` | 2026-12-18 | `8772e26` (Master) → `b31ee7e` (`T-003` QA) → `5446cd9` → `2963ec0` (`T-004` Dev: Categories & Books 1–N, quick search, WPF Catalog tab; `144/144` pass) |
+| **PR #4 (`FEAT-03`)** | `feat/FEAT-03-pos-sales` | `bfc043a` | 2026-12-18 | `a1dece5` (Master) → `f230b95` (`T-005` QA) → `730f237` → `9b61b96` (`T-006` Dev: POS atomic stock-deduction transactions, order history RBAC, `ReceiptWindow`; `196/196` pass) |
+| **PR #5 (`FEAT-04`)** | `feat/FEAT-04-inventory-alerts` | `641fe07` | 2026-12-18 | `16dcd41` (Master) → `9b6c3dd` (`T-007` QA) → `6453ee5` → `041baff` (`T-008` Dev: Stock-in transactions, `SqliteWriteLockRegistry`, multithreaded `LowStockMonitor`; `244/244` pass) |
+| **PR #6 (`FEAT-05`/`07`)** | `feat/FEAT-05-ai-assistant` | `38ccf58` | 2026-12-18 | `5ec37d9` (Master) → `5ffea6d` (`T-009` QA) → `3616d9e` → `aa53aa7` (`T-010` Dev: `GeminiRestAiClient`, Anti-Hallucination Guardrail, 4-signal Local Fallback, AI Insights tab; `320/320` pass) |
+| **PR #7 (`FEAT-06`)** | `feat/FEAT-06-customers-loyalty` | `f7260dc` | 2026-12-22 | `6186e86` (Master) → `0fff213` (`T-011` QA) → `7648f6d` → `96c5f7f` (`T-012` Dev: 9-table schema, phone normalization, atomic member loyalty checkout, WPF Customer tab; `391/391` pass) |
+| **In Progress (`CICD-01`)** | `feat/CICD-01-publish-artifact` | `d8fc7cf` (+ `T-013`) | 2026-12-22 | `d8fc7cf` (Master spec & `T-013`) → Dev upgrade of `.github/workflows/ci.yml` (`build-and-test` `.trx` + `publish-wpf` `BookstorePOS-win-x64`), `.gitignore`, and Living Reports |
+
+- `[TODO: Bổ sung bảng đóng góp commit / phân công chi tiết của 5 thành viên theo MSSV khi hoàn tất bản nộp cuối]`
 
 ## Code Quality and Documentation
-- Clean build in `Release` configuration (`0 Warning(s)`, `0 Error(s)` across all 6 projects including `BookstorePOS.Wpf`).
-- Nullable reference types (`<Nullable>enable</Nullable>`) enabled across all projects.
-- Maker–Checker separation enforced: QA authored acceptance tests strictly from Spec/Contracts (`T-001`, `T-003`, `T-005`, `T-007`, `T-009`, `T-011`), Dev implemented production code without modifying acceptance tests (`T-002`, `T-004`, `T-006`, `T-008`, `T-010`, `T-012`).
+- **Zero-Warning Release Build:** `dotnet build BookstorePOS.sln --configuration Release --no-restore` passes with **`0 Warning(s)` and `0 Error(s)`** across all 6 projects (`Domain`, `Application`, `Infrastructure`, `Wpf`, `AcceptanceTests`, `UnitTests`).
+- **Strict Clean Architecture & Dependency Inversion:** Unidirectional dependencies (`Domain` ← `Application` ← `Infrastructure` ← `Wpf`) keep business rules independent of EF Core, SQLite, Gemini HTTP transport, and WPF UI classes.
+- **Nullable Safety & Async Discipline:** `<Nullable>enable</Nullable>` is enforced across every `.csproj`; all database operations, background low-stock polling, and AI HTTP calls use `async/await` with `CancellationToken` and `ConfigureAwait(false)` so the WPF UI thread never blocks.
+- **Strict MVVM Separation:** Views (`LoginWindow.xaml`, `MainWindow.xaml`, `ReceiptWindow.xaml`) bind cleanly to ViewModels inheriting `ViewModelBase`, using `AsyncRelayCommand` / `RelayCommand` and value converters without leaking business logic into code-behind.
+- **Maker–Checker Verification & Secret Hygiene:** QA authored all `310` acceptance tests strictly from Specs & Contracts (`T-001`, `T-003`, `T-005`, `T-007`, `T-009`, `T-011`); Dev implemented production code and `81` unit tests (`T-002`, `T-004`, `T-006`, `T-008`, `T-010`, `T-012`) without modifying any acceptance tests. `.gitignore` excludes `.env`, `*.db*`, `bin/`, `obj/`, `out/`, `publish/`, and `TestResults/`.
+- **Living Documentation:** Architecture specs (`docs/specs/`), task audit trails (`docs/tasks/T-000..T-013.md`), technical context (`docs/CONTEXT.md`), and the 4 course report markdown sources (`docs/report/report1..4.md`) are updated continuously with each PR.
 
 ## Testing Activities
 Verified on Release build (`dotnet restore` → `dotnet build --configuration Release --no-restore` → `dotnet test --configuration Release --no-build`):
@@ -187,5 +198,6 @@ Verified on Release build (`dotnet restore` → `dotnet build --configuration Re
 - `[TODO: Ghi nhận kết quả kiểm thử thủ công giao diện WPF LoginWindow & MainWindow (Tab POS kèm Tích điểm & AI, Lịch sử Hóa đơn, Khách hàng, Sách/Thể loại, Nhập kho & Cảnh báo, Phân tích AI, Nhân viên) kèm ảnh chụp màn hình 3.1–3.5]`
 
 ## Next Steps
-- Complete Reviewer sign-off and merge `feat/FEAT-06-customers-loyalty` into `main`.
-- Upgrade GitHub Actions CI/CD workflow with `dotnet publish` artifact packaging and finalize the 4 `.docx` course reports.
+- Open and merge the PR for `feat/CICD-01-publish-artifact` (`T-013`) into `main` once GitHub Actions confirms both `build-and-test` (`391/391` tests + `test-results` artifact) and `publish-wpf` (`BookstorePOS-win-x64` artifact) pass.
+- Download and smoke-test the packaged `BookstorePOS-win-x64` desktop artifact on Windows to capture UI screenshots (`3.1–3.5`, `4.1`) and GitHub Actions workflow/artifact screenshots (`4.2–4.3`).
+- Fill in the 5 team members' real student IDs (MSSV) and individual contribution tables, then export and format the 4 final `.docx` course reports mapped from `docs/report/report1..4.md`.
