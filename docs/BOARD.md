@@ -10,9 +10,9 @@
 | `FEAT-02` | Must | Quản lý Sách & Thể loại + tìm kiếm nhanh | [FEAT-02.md](specs/FEAT-02.md) | Report 2, 3 | `done` |
 | `FEAT-03` | Must | Bán hàng tại quầy POS (giỏ hàng, tồn kho transaction, hóa đơn) | [FEAT-03.md](specs/FEAT-03.md) | Report 2, 3 | `done` |
 | `FEAT-04` | Must | Nhập kho & Cảnh báo tồn kho thấp (Multithreading/async) | [FEAT-04.md](specs/FEAT-04.md) | Report 2, 3 | `done` |
-| `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy & xu hướng (Gemini API + fallback nội bộ) | [FEAT-05.md](specs/FEAT-05.md) | Report 4 | `in_progress` |
-| `FEAT-06` | Should | Quản lý Khách hàng thành viên & tích điểm | *(Chưa tạo)* | Report 3 | `backlog` |
-| `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy | *(Đã tích hợp một phần vào FEAT-05)* | Report 3, 4 | `backlog` |
+| `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy & xu hướng (Gemini API + fallback nội bộ) | [FEAT-05.md](specs/FEAT-05.md) | Report 4 | `done` |
+| `FEAT-06` | Should | Quản lý Khách hàng thành viên, tích điểm & lịch sử mua | [FEAT-06.md](specs/FEAT-06.md) | Report 2, 3 | `in_progress` |
+| `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy *(đã tích hợp trọn vẹn trong `FEAT-05`)* | [FEAT-05.md](specs/FEAT-05.md) | Report 3, 4 | `done` |
 | `FEAT-08` | Could | Xuất hóa đơn/báo cáo PDF/CSV & đổi trả nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 | `FEAT-09` | Could | Phím tắt thu ngân & bộ lọc nâng cao | *(Chưa tạo)* | Report 3 | `backlog` |
 
@@ -28,5 +28,7 @@
 | [T-006](tasks/T-006.md) | `FEAT-03` | `full` | `dev` | `T-005` | `feat/FEAT-03-pos-sales` | `done` | `0` | `#4` |
 | [T-007](tasks/T-007.md) | `FEAT-04` | `full` | `qa` | `-` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
 | [T-008](tasks/T-008.md) | `FEAT-04` | `full` | `dev` | `T-007` | `feat/FEAT-04-inventory-alerts` | `done` | `0` | `#5` |
-| [T-009](tasks/T-009.md) | `FEAT-05` | `full` | `qa` | `-` | `feat/FEAT-05-ai-assistant` | `done` | `0` | `-` |
-| [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `ready` | `0` | `-` |
+| [T-009](tasks/T-009.md) | `FEAT-05` | `full` | `qa` | `-` | `feat/FEAT-05-ai-assistant` | `done` | `0` | `#6` |
+| [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `done` | `0` | `#6` |
+| [T-011](tasks/T-011.md) | `FEAT-06` | `full` | `qa` | `-` | `feat/FEAT-06-customers-loyalty` | `ready` | `0` | `-` |
+| [T-012](tasks/T-012.md) | `FEAT-06` | `full` | `dev` | `T-011` | `feat/FEAT-06-customers-loyalty` | `backlog` | `0` | `-` |
