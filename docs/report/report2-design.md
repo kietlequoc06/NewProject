@@ -2,9 +2,9 @@
 
 ## System Overview
 - **Application Type:** Windows Desktop Point-of-Sale (POS) & Bookstore Management Application built on C# / .NET 8, WPF (MVVM), and Entity Framework Core 8 (SQLite).
-- **Target Users (RBAC — implemented in `FEAT-01`, extended in `FEAT-02`, `FEAT-03` & `FEAT-04`):**
-  - **Admin (`UserRole.Admin = 1`):** Full system access, including staff account lifecycle management (`FEAT-01`), category & book catalog CRUD with stock-preservation safeguards (`FEAT-02`), POS sales counter, full order history across all staff, and receipt export (`FEAT-03`), atomic stock-in receipt creation, stock receipt history querying, and real-time low-stock monitoring (`FEAT-04`).
-  - **Cashier (`UserRole.Cashier = 2`):** Counter operations (quick book lookup/search in `FEAT-02`, POS sales checkout with atomic stock deduction, viewing & exporting receipts for own orders only in `FEAT-03`, and viewing real-time low-stock alerts with manual re-scan in `FEAT-04`); restricted from administrative staff, catalog write operations, stock receipt creation/history, and other staff members' order history.
+- **Target Users (RBAC — implemented in `FEAT-01`, extended in `FEAT-02`, `FEAT-03`, `FEAT-04`, `FEAT-05` & `FEAT-06`):**
+  - **Admin (`UserRole.Admin = 1`):** Full system access, including staff account lifecycle management (`FEAT-01`), category & book catalog CRUD with stock-preservation safeguards (`FEAT-02`), POS sales counter, full order history across all staff, and receipt export (`FEAT-03`), atomic stock-in receipt creation, stock receipt history querying, and real-time low-stock monitoring (`FEAT-04`), AI recommendation assistant & sales trend analysis (`FEAT-05`/`FEAT-07`), and full customer membership management (register, update profile preserving loyalty points/total spent, lock/unlock, member loyalty checkout & purchase history in `FEAT-06`).
+  - **Cashier (`UserRole.Cashier = 2`):** Counter operations (quick book lookup/search in `FEAT-02`, POS sales checkout with atomic stock deduction, viewing & exporting receipts for own orders only in `FEAT-03`, viewing real-time low-stock alerts with manual re-scan in `FEAT-04`, AI counter book recommendation assistant in `FEAT-05`, and registering new members at the counter, looking up members by phone, redeeming/earning loyalty points during POS checkout, and viewing member purchase history for counter consultation in `FEAT-06`); restricted from administrative staff, catalog write operations, customer profile editing/locking, stock receipt creation/history, AI sales trend analytics, and other staff members' order history.
 - `[TODO: Bổ sung tổng quan luồng nghiệp vụ AI sau FEAT-05]`
 
 ## UML Diagrams
@@ -101,7 +101,33 @@ flowchart LR
     Cashier --> UC17
     Cashier --> UC18
 ```
-- `[TODO: Mở rộng Use Case Diagram cho FEAT-05..07 + CHÈN HÌNH 2.1]`
+
+#### Customer Membership, Loyalty Points & Purchase History (`FEAT-06`)
+```mermaid
+flowchart LR
+    Admin([Admin])
+    Cashier([Cashier])
+
+    subgraph CustomerModule["Customer Membership & Loyalty (FEAT-06)"]
+        UC19["UC-19: Register New Member at Counter (Normalized Unique Phone)"]
+        UC20["UC-20: Search & Lookup Member by Phone / Name / Email"]
+        UC21["UC-21: Update Member Profile & Lock/Unlock Member (Preserving Points)"]
+        UC22["UC-22: Member POS Checkout (Atomic Stock Deduction + Redeem/Earn Points)"]
+        UC23["UC-23: View Member Purchase History"]
+    end
+
+    Admin --> UC19
+    Admin --> UC20
+    Admin --> UC21
+    Admin --> UC22
+    Admin --> UC23
+
+    Cashier --> UC19
+    Cashier --> UC20
+    Cashier --> UC22
+    Cashier --> UC23
+```
+- `[CHÈN HÌNH 2.1: Sơ đồ Use Case tổng thể hệ thống BookstorePOS]`
 
 ### Class Diagram
 #### Authentication & Staff Module (`FEAT-01`)
@@ -439,7 +465,84 @@ classDiagram
     InventoryModuleFactory ..> InventoryService : composes
     InventoryModuleFactory ..> LowStockMonitor : composes
 ```
-- `[TODO: Mở rộng Class Diagram cho AI sau FEAT-05 + CHÈN HÌNH 2.2]`
+
+#### Customer Membership & Loyalty Module (`FEAT-06`)
+```mermaid
+classDiagram
+    class Customer {
+        +int Id
+        +string FullName
+        +string PhoneNumber
+        +string NormalizedPhoneNumber
+        +string? Email
+        +int LoyaltyPoints
+        +decimal TotalSpent
+        +bool IsActive
+        +DateTime CreatedAtUtc
+        +DateTime UpdatedAtUtc
+        +ICollection~CustomerOrderRecord~ OrderRecords
+    }
+
+    class CustomerOrderRecord {
+        +int Id
+        +int CustomerId
+        +Customer? Customer
+        +int SaleOrderId
+        +SaleOrder? SaleOrder
+        +int PointsRedeemed
+        +decimal LoyaltyDiscountAmount
+        +int PointsEarned
+        +DateTime CreatedAtUtc
+    }
+
+    class ICustomerService {
+        <<interface>>
+        +CreateCustomerAsync(AuthSession?, CreateCustomerRequest, CancellationToken) Task~OperationResult~CustomerDto~~
+        +UpdateCustomerAsync(AuthSession?, UpdateCustomerRequest, CancellationToken) Task~OperationResult~CustomerDto~~
+        +GetCustomerByIdAsync(AuthSession?, int, CancellationToken) Task~OperationResult~CustomerDto~~
+        +GetCustomerByPhoneAsync(AuthSession?, string, CancellationToken) Task~OperationResult~CustomerDto~~
+        +SearchCustomersAsync(AuthSession?, CustomerSearchFilter?, CancellationToken) Task~OperationResult~IReadOnlyList~CustomerDto~~~
+        +SetCustomerActiveAsync(AuthSession?, int, bool, CancellationToken) Task~OperationResult~
+        +CreateMemberOrderAsync(AuthSession?, CreateMemberSaleOrderRequest, CancellationToken) Task~OperationResult~MemberSaleOrderDto~~
+        +GetCustomerPurchaseHistoryAsync(AuthSession?, int, CancellationToken) Task~OperationResult~IReadOnlyList~SaleOrderDto~~~
+    }
+
+    class ICustomerRepository {
+        <<interface>>
+        +FindByIdAsync(int, CancellationToken) Task~Customer?~
+        +FindByNormalizedPhoneAsync(string, CancellationToken) Task~Customer?~
+        +ExistsByNormalizedPhoneAsync(string, int?, CancellationToken) Task~bool~
+        +GetAllAsync(bool, CancellationToken) Task~IReadOnlyList~Customer~~
+        +AddAsync(Customer, CancellationToken) Task~Customer~
+        +UpdateProfileAsync(...) Task~Customer?~
+        +SetActiveAsync(int, bool, DateTime, CancellationToken) Task~bool~
+        +CreateMemberOrderAtomicAsync(CreateMemberOrderTransactionCommand, CancellationToken) Task~OperationResult~MemberOrderTransactionResult~~
+        +GetPurchaseHistoryAsync(int, CancellationToken) Task~IReadOnlyList~SaleOrder~~
+    }
+
+    class CustomerService
+    class EfCustomerRepository
+    class BookstoreCustomerEnvironment
+    class CustomerModuleFactory {
+        +CreateForSqlite(string, IAiTextGenerationClient?, TimeSpan?)$ IBookstoreCustomerEnvironment
+        +CreateForSqliteFromEnvironment(string)$ IBookstoreCustomerEnvironment
+    }
+
+    Customer "1" --> "0..*" CustomerOrderRecord : links orders
+    SaleOrder "1" --> "0..1" CustomerOrderRecord : loyalty record
+    CustomerService ..|> ICustomerService
+    EfCustomerRepository ..|> ICustomerRepository
+    CustomerService --> ICustomerRepository
+    CustomerService --> IAuthService
+    EfCustomerRepository --> BookstoreDbContext
+    EfCustomerRepository ..> SqliteWriteLockRegistry : shares write lock
+    EfCustomerRepository ..> PosPricingCalculator : calculates loyalty totals
+    BookstoreDbContext --> Customer
+    BookstoreDbContext --> CustomerOrderRecord
+    CustomerModuleFactory ..> BookstoreCustomerEnvironment : creates
+    BookstoreCustomerEnvironment ..> CustomerService : composes
+```
+- `[CHÈN HÌNH 2.2: Class Diagram kiến trúc các module BookstorePOS]`
 
 ### Sequence Diagram
 #### POS Sales Checkout & Atomic Stock Deduction Transaction (`FEAT-03`)
@@ -499,7 +602,7 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 
 - **Default Seed Data (Idempotent via `InitializeAsync`):** `admin` / `Admin@123` (hashed with PBKDF2-SHA256 + random 16-byte salt), `FullName = "System Administrator"`, `Role = UserRole.Admin`, `IsActive = true`.
 
-### Entity-Relationship Diagram (ERD — 7 Tables: `FEAT-01` through `FEAT-04`)
+### Entity-Relationship Diagram (ERD — 9 Tables: `FEAT-01` through `FEAT-06`)
 ```mermaid
 erDiagram
     StaffAccounts {
@@ -585,6 +688,29 @@ erDiagram
         decimal LineTotal
     }
 
+    Customers {
+        int Id PK
+        string FullName
+        string PhoneNumber
+        string NormalizedPhoneNumber UK
+        string Email
+        int LoyaltyPoints
+        decimal TotalSpent
+        bool IsActive
+        datetime CreatedAtUtc
+        datetime UpdatedAtUtc
+    }
+
+    CustomerOrderRecords {
+        int Id PK
+        int CustomerId FK
+        int SaleOrderId FK, UK
+        int PointsRedeemed
+        decimal LoyaltyDiscountAmount
+        int PointsEarned
+        datetime CreatedAtUtc
+    }
+
     Categories ||--o{ Books : "categorizes (ON DELETE RESTRICT)"
     StaffAccounts ||--o{ SaleOrders : "processes (ON DELETE RESTRICT)"
     SaleOrders ||--|{ SaleOrderItems : "contains (ON DELETE CASCADE)"
@@ -592,6 +718,8 @@ erDiagram
     StaffAccounts ||--o{ StockReceipts : "creates (ON DELETE RESTRICT)"
     StockReceipts ||--|{ StockReceiptItems : "contains (ON DELETE CASCADE)"
     Books ||--o{ StockReceiptItems : "restocked by (ON DELETE RESTRICT)"
+    Customers ||--o{ CustomerOrderRecords : "owns history (ON DELETE RESTRICT)"
+    SaleOrders ||--o| CustomerOrderRecords : "linked 1-to-1 (ON DELETE RESTRICT)"
 ```
 
 ### Table: `Categories` (`FEAT-02`, EF Core 8 + SQLite)
@@ -684,8 +812,37 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 | `UnitCost` | `decimal` | `NOT NULL`, `Precision(18, 2)` | Unit procurement cost (`> 0`) |
 | `LineTotal` | `decimal` | `NOT NULL`, `Precision(18, 2)` | `Quantity * UnitCost` |
 
-- **Schema Initialization & Backward Compatibility (`BookstoreDatabaseInitializer`):** Runs `EnsureCreatedAsync` followed by idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL statements across all **7 tables** (`StaffAccounts`, `Categories`, `Books`, `SaleOrders`, `SaleOrderItems`, `StockReceipts`, `StockReceiptItems`), so existing local WPF SQLite databases from `FEAT-01..03` automatically upgrade without data loss. Fresh databases start with `0` categories, `0` books, `0` sale orders, and `0` stock receipts.
-- `[CHÈN HÌNH 2.4: Sơ đồ ERD 7 bảng BookstorePOS]`
+### Table: `Customers` (`FEAT-06`, EF Core 8 + SQLite)
+Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastructure/Persistence/BookstoreDbContext.cs`):
+
+| Column | CLR Type | Constraints & Configuration | Description |
+|---|---|---|---|
+| `Id` | `int` | `PRIMARY KEY`, Auto-increment (`ValueGeneratedOnAdd`) | Surrogate primary key |
+| `FullName` | `string` | `NOT NULL`, `MaxLength(150)` | Trimmed member full name (2–150 chars) |
+| `PhoneNumber` | `string` | `NOT NULL`, `MaxLength(32)` | Display phone number (trimmed, preserving spaces/`-`/`.` formatting) |
+| `NormalizedPhoneNumber` | `string` | `NOT NULL`, `MaxLength(32)`, `UNIQUE INDEX` (`IX_Customers_NormalizedPhoneNumber`) | Compact normalized phone (stripped spaces/`-`/`.`, optional leading `+`, 9–15 digits) enforcing uniqueness across formats |
+| `Email` | `string?` | `NULL`, `MaxLength(150)` | Optional trimmed email (no whitespace, valid `@` structure, `null` if blank) |
+| `LoyaltyPoints` | `int` | `NOT NULL`, `ValueGeneratedNever()` (default `0`) | Current redeemable loyalty points balance (never negative; preserved on profile updates) |
+| `TotalSpent` | `decimal` | `NOT NULL`, `Precision(18, 2)` | Cumulative net `TotalAmount` spent across member orders (preserved on profile updates) |
+| `IsActive` | `bool` | `NOT NULL`, default `true` | Active flag; `false` blocks member checkout while preserving purchase history |
+| `CreatedAtUtc` | `DateTime` | `NOT NULL` | UTC registration timestamp |
+| `UpdatedAtUtc` | `DateTime` | `NOT NULL` | UTC last-updated timestamp |
+
+### Table: `CustomerOrderRecords` (`FEAT-06`, EF Core 8 + SQLite)
+Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastructure/Persistence/BookstoreDbContext.cs`) as a 3NF 1–1 link table between `Customers` and `SaleOrders` without altering legacy `SaleOrders`:
+
+| Column | CLR Type | Constraints & Configuration | Description |
+|---|---|---|---|
+| `Id` | `int` | `PRIMARY KEY`, Auto-increment (`ValueGeneratedOnAdd`) | Surrogate primary key |
+| `CustomerId` | `int` | `NOT NULL`, `FOREIGN KEY` → `Customers(Id)` (`DeleteBehavior.Restrict`), `INDEX` (`IX_CustomerOrderRecords_CustomerId`) | Owning member customer |
+| `SaleOrderId` | `int` | `NOT NULL`, `FOREIGN KEY` → `SaleOrders(Id)` (`DeleteBehavior.Restrict`), `UNIQUE INDEX` (`IX_CustomerOrderRecords_SaleOrderId`) | Linked POS sale order (max 1 member per invoice) |
+| `PointsRedeemed` | `int` | `NOT NULL` | Loyalty points redeemed on this order (`>= 0`) |
+| `LoyaltyDiscountAmount` | `decimal` | `NOT NULL`, `Precision(18, 2)` | Monetary discount from points (`PointsRedeemed * 1,000 VNĐ`) |
+| `PointsEarned` | `int` | `NOT NULL` | New loyalty points earned (`Floor(TotalAmount / 10,000 VNĐ)`) |
+| `CreatedAtUtc` | `DateTime` | `NOT NULL` | UTC timestamp matching the committed member sale order |
+
+- **Schema Initialization & Backward Compatibility (`BookstoreDatabaseInitializer`):** Runs `EnsureCreatedAsync` followed by idempotent `CREATE TABLE IF NOT EXISTS` / `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL statements across all **9 tables** (`StaffAccounts`, `Categories`, `Books`, `SaleOrders`, `SaleOrderItems`, `StockReceipts`, `StockReceiptItems`, `Customers`, `CustomerOrderRecords`), so existing local WPF SQLite databases from `FEAT-01..05` automatically upgrade without data loss. Fresh databases start with `0` categories, `0` books, `0` sale orders, `0` stock receipts, `0` customers, and `0` customer order records.
+- `[CHÈN HÌNH 2.4: Sơ đồ ERD 9 bảng BookstorePOS]`
 
 ## User Interface (UI) Mockups
 `[TODO: Mockup màn hình Đăng nhập, Quầy POS, Quản lý Sách, Nhập kho, AI gợi ý + CHÈN HÌNH 2.5]`

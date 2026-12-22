@@ -231,7 +231,7 @@ public sealed class PosOrderService : IPosOrderService
     private bool CanAccessOrder(AuthSession actor, SaleOrder order) =>
         _authService.HasPermission(actor, UserRole.Admin) || order.StaffId == actor.StaffId;
 
-    private static bool TryMergeItems(
+    internal static bool TryMergeItems(
         IReadOnlyList<SaleOrderItemRequest> rawItems,
         out IReadOnlyList<MergedOrderItem> mergedItems,
         out string errorMessage)
@@ -292,7 +292,7 @@ public sealed class PosOrderService : IPosOrderService
     private static DateTime NormalizeUtc(DateTime value) =>
         value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value;
 
-    private static SaleOrderDto ToDto(SaleOrder order)
+    internal static SaleOrderDto ToDto(SaleOrder order)
     {
         var items = order.Items
             .OrderBy(i => i.Id)
