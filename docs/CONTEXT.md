@@ -1,7 +1,7 @@
 # CONTEXT.md — Bối cảnh kỹ thuật & Trạng thái dự án BookstorePOS
 
 ## 1. Trạng thái hiện tại
-- **Pha hiện tại:** Pha 4 — Hoàn thiện CI/CD đóng gói Desktop App (`CICD-01` / `T-013`, `track: fast`) và đóng gói 4 báo cáo `.docx`.
+- **Pha hiện tại:** Đóng gói cuối kỳ — Toàn bộ tính năng (`FEAT-01..07`), CI/CD (`CICD-01`, PR `#8`), và 4 file báo cáo Markdown (`report1..4.md` + `full_report.md`) đã sẵn sàng để điền MSSV, chèn ảnh chụp màn hình và xuất 4 file `.docx`.
 - **Đã hoàn thành (5/5 Must + 2/2 Should — 391/391 test xanh):**
   - `FEAT-00` (`T-000`, PR `#1`): Smoke test & CI xanh (`5/5` unit test).
   - `FEAT-01` (`T-001`, `T-002`, PR `#2`): Auth, PBKDF2-SHA256, Staff Management, EF Core SQLite & WPF MVVM (`75/75` test pass).

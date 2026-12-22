@@ -13,7 +13,7 @@
 | `FEAT-05` | Must | Trợ lý AI gợi ý sách tại quầy & xu hướng (Gemini API + fallback nội bộ) | [FEAT-05.md](specs/FEAT-05.md) | Report 4 | `done` |
 | `FEAT-06` | Should | Quản lý Khách hàng thành viên, tích điểm & lịch sử mua | [FEAT-06.md](specs/FEAT-06.md) | Report 2, 3 | `done` |
 | `FEAT-07` | Should | Thống kê doanh thu & tóm tắt xu hướng bán chạy *(đã tích hợp trọn vẹn trong `FEAT-05`)* | [FEAT-05.md](specs/FEAT-05.md) | Report 3, 4 | `done` |
-| `CICD-01` | Must (Report 4) | Nâng cấp CI/CD đóng gói `dotnet publish` & Artifact Windows Desktop | [CICD-01.md](specs/CICD-01.md) | Report 2, 3, 4 | `in_progress` |
+| `CICD-01` | Must (Report 4) | Nâng cấp CI/CD đóng gói `dotnet publish` & Artifact Windows Desktop | [CICD-01.md](specs/CICD-01.md) | Report 2, 3, 4 | `done` |
 | `FEAT-08` | Could | Xuất hóa đơn/báo cáo PDF/CSV & đổi trả nâng cao | *(Cắt theo ngưỡng)* | Report 3 | `backlog` |
 | `FEAT-09` | Could | Phím tắt thu ngân & bộ lọc nâng cao | *(Cắt theo ngưỡng)* | Report 3 | `backlog` |
 
@@ -33,4 +33,4 @@
 | [T-010](tasks/T-010.md) | `FEAT-05` | `full` | `dev` | `T-009` | `feat/FEAT-05-ai-assistant` | `done` | `0` | `#6` |
 | [T-011](tasks/T-011.md) | `FEAT-06` | `full` | `qa` | `-` | `feat/FEAT-06-customers-loyalty` | `done` | `0` | `#7` |
 | [T-012](tasks/T-012.md) | `FEAT-06` | `full` | `dev` | `T-011` | `feat/FEAT-06-customers-loyalty` | `done` | `0` | `#7` |
-| [T-013](tasks/T-013.md) | `CICD-01` | `fast` | `dev` | `-` | `feat/CICD-01-publish-artifact` | `ready` | `0` | `-` |
+| [T-013](tasks/T-013.md) | `CICD-01` | `fast` | `dev` | `-` | `feat/CICD-01-publish-artifact` | `done` | `0` | `#8` |

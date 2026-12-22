@@ -5,7 +5,7 @@
 - **Target Users (RBAC — implemented in `FEAT-01`, extended in `FEAT-02`, `FEAT-03`, `FEAT-04`, `FEAT-05` & `FEAT-06`):**
   - **Admin (`UserRole.Admin = 1`):** Full system access, including staff account lifecycle management (`FEAT-01`), category & book catalog CRUD with stock-preservation safeguards (`FEAT-02`), POS sales counter, full order history across all staff, and receipt export (`FEAT-03`), atomic stock-in receipt creation, stock receipt history querying, and real-time low-stock monitoring (`FEAT-04`), AI recommendation assistant & sales trend analysis (`FEAT-05`/`FEAT-07`), and full customer membership management (register, update profile preserving loyalty points/total spent, lock/unlock, member loyalty checkout & purchase history in `FEAT-06`).
   - **Cashier (`UserRole.Cashier = 2`):** Counter operations (quick book lookup/search in `FEAT-02`, POS sales checkout with atomic stock deduction, viewing & exporting receipts for own orders only in `FEAT-03`, viewing real-time low-stock alerts with manual re-scan in `FEAT-04`, AI counter book recommendation assistant in `FEAT-05`, and registering new members at the counter, looking up members by phone, redeeming/earning loyalty points during POS checkout, and viewing member purchase history for counter consultation in `FEAT-06`); restricted from administrative staff, catalog write operations, customer profile editing/locking, stock receipt creation/history, AI sales trend analytics, and other staff members' order history.
-- `[TODO: Bổ sung tổng quan luồng nghiệp vụ AI sau FEAT-05]`
+- **AI Counter Assistant & Analytics Flow (`FEAT-05` / `FEAT-07`):** Both `Admin` and `Cashier` can invoke `IAiAssistantService.RecommendBooksAsync` directly from the POS counter using current cart items and/or customer interest text; the service calls `GeminiRestAiClient` (when `GEMINI_API_KEY` is configured), filters outputs through an Anti-Hallucination Guardrail against real active inventory, and transparently falls back to a deterministic 4-signal local recommender when offline or timed out. `Admin` can additionally run `GetSalesTrendSummaryAsync` to inspect DB-verified revenue/top-seller KPIs paired with AI/fallback trend insights.
 
 ## UML Diagrams
 ### Use Case Diagram
@@ -845,7 +845,18 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 - `[CHÈN HÌNH 2.4: Sơ đồ ERD 9 bảng BookstorePOS]`
 
 ## User Interface (UI) Mockups
-`[TODO: Mockup màn hình Đăng nhập, Quầy POS, Quản lý Sách, Nhập kho, AI gợi ý + CHÈN HÌNH 2.5]`
+- **Design Rationale:** The desktop UI follows a single-window, tab-driven counter workspace (`MainWindow`) gated by a dedicated authentication dialog (`LoginWindow`) and a modal receipt preview window (`ReceiptWindow`). Role-based visibility bindings (`BooleanToVisibilityConverter` / `AuthUiConverters`) hide administrative tabs and write controls from `Cashier` accounts while keeping high-frequency counter actions (book search, cart checkout, loyalty phone lookup, AI suggestion 1-click add-to-cart) within one click.
+- **Key Screens & User Flow:**
+  1. **`LoginWindow` (Authentication):** Username + `PasswordBox`, asynchronous login command with inline loading/error feedback; on success opens `MainWindow` and starts background `LowStockMonitor`.
+  2. **Header Bar & Background Alert Badge (`MainWindow`):** Displays logged-in staff name, username, role badge, real-time `"Sắp hết hàng (N)"` badge updated asynchronously via `Dispatcher.InvokeAsync` (click jumps directly to the Inventory tab), and Logout button.
+  3. **Tab 1 — `Bán hàng POS` (Counter Checkout + Loyalty + AI Assistant):** Three-zone workflow: (a) quick book search & add-to-cart, (b) cart lines + optional member lookup by phone (`1 điểm = 1,000đ` redeem & `10,000đ = 1 điểm` earn preview) + `%` discount + payment method + change calculation + Checkout opening `ReceiptWindow` (copy / save `.txt`), and (c) **AI Counter Assistant panel** showing `Gemini AI` / `Fallback nội bộ` badge, reasoning, and 1-click `+ Thêm vào giỏ`.
+  4. **Tab 2 — `Lịch sử Hóa đơn`:** Filterable invoice list (`Admin` sees all staff orders; `Cashier` sees only own orders) with receipt preview/export.
+  5. **Tab 3 — `Khách hàng`:** Member search by name/phone/email, counter registration (`Admin` & `Cashier`), profile edit/lock (`Admin` only), loyalty points/total spent summary, and selected member's purchase history.
+  6. **Tab 4 — `Sách & Thể loại`:** Multi-criteria catalog search (keyword, category, low-stock filter, inactive filter) with visual `IsLowStock` badge; Admin-only category & book CRUD forms.
+  7. **Tab 5 — `Nhập kho & Cảnh báo`:** Real-time low-stock alert grid with manual `Quét lại ngay` trigger (`Admin` & `Cashier`) plus multi-item stock-in receipt creation & receipt history (`Admin` only).
+  8. **Tab 6 — `Phân tích AI & Xu hướng` (`Admin` only):** Date-range KPI cards (Total Orders, Total Books Sold, Total Revenue), Top-Selling Books grid, and AI/Fallback trend insight box.
+  9. **Tab 7 — `Nhân viên` (`Admin` only):** Staff account creation (`Admin` / `Cashier`) and account lock/unlock controls with self-lock protection.
+- `[CHÈN HÌNH 2.5: Mockup / Ảnh chụp luồng giao diện chính: Đăng nhập, Quầy POS (tích điểm + AI), Sách & Thể loại, Nhập kho & Cảnh báo, Phân tích AI]`
 
 ## CI/CD Planning
 - **Repository & Branching Model:**
@@ -870,4 +881,10 @@ flowchart LR
 ```
 
 ## Team Contributions
-`[TODO: Phân công thiết kế của 5 thành viên]`
+| No. | Student Name | Student ID | Architectural & Design Contributions |
+|---|---|---|---|
+| 1 | Lê Quốc Kiệt | `[TODO: MSSV]` | Clean Architecture layering (`Domain`/`Application`/`Infrastructure`/`Wpf`), Composition Root Factories, CI/CD 2-stage pipeline design (`build-and-test` → `publish-wpf`), PR & integration governance |
+| 2 | Lê Thanh Nhiều | `[TODO: MSSV]` | POS Sales (`FEAT-03`) & Inventory Stock-In (`FEAT-04`) Sequence Diagram, ACID transaction & concurrency locking design (`SqliteWriteLockRegistry`), LowStockMonitor multithreading design |
+| 3 | Nguyễn Văn Phước Hậu | `[TODO: MSSV]` | Database ERD & 9-table EF Core schema design (`StaffAccounts`, `Categories`, `Books`, `SaleOrders`, `SaleOrderItems`, `StockReceipts`, `StockReceiptItems`, `Customers`, `CustomerOrderRecords`), RBAC & PBKDF2 security design |
+| 4 | Cu Tí | `[TODO: MSSV]` | WPF MVVM screen architecture & UI flow across 7 tabs (`LoginWindow`, `MainWindow`, `ReceiptWindow`), Customer Membership & Loyalty (`FEAT-06`) UX design, living report formatting |
+| 5 | Cu Tèo | `[TODO: MSSV]` | AI Recommendation & Trend Analysis (`FEAT-05`) architecture (`IAiTextGenerationClient`, Anti-Hallucination Guardrail, 4-signal Local Fallback), independent Acceptance Test strategy across `FEAT-01..06` |
