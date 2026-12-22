@@ -1,10 +1,11 @@
-name: CI Build & Test
+name: CI/CD Build, Test & Publish
 
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build-and-test:
@@ -26,4 +27,63 @@ jobs:
         run: dotnet build BookstorePOS.sln --configuration Release --no-restore
 
       - name: Run automated tests
-        run: dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal
+        run: dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          retention-days: 14
+          if-no-files-found: warn
+
+  publish-wpf:
+    needs: build-and-test
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish WPF Desktop App (win-x64)
+        run: dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/BookstorePOS-win-x64
+
+      - name: Bundle environment template and run instructions
+        shell: pwsh
+        run: |
+          Copy-Item -Path ".env.example" -Destination "publish/BookstorePOS-win-x64/.env.example" -Force
+          @"
+          BookstorePOS — Windows Desktop Release Package (win-x64, Framework-Dependent)
+          ============================================================================
+
+          1. Prerequisites
+             - Windows 10/11 (x64)
+             - .NET 8 Desktop Runtime (x64): https://dotnet.microsoft.com/en-us/download/dotnet/8.0
+
+          2. Quick Start
+             - Extract the ZIP archive and run BookstorePOS.Wpf.exe.
+             - Default Admin account (seeded automatically on first launch):
+                 Username: admin
+                 Password: Admin@123
+             - Local SQLite database location:
+                 %LOCALAPPDATA%\BookstorePOS\bookstore_pos.db
+
+          3. Optional Gemini AI Configuration (FEAT-05)
+             - Copy .env.example to .env in this folder and set GEMINI_API_KEY.
+             - Leave GEMINI_API_KEY empty (or omit .env) to run in offline Local Fallback mode.
+             - Never commit or share your real .env file.
+          "@ | Set-Content -Path "publish/BookstorePOS-win-x64/README-RUN.txt" -Encoding UTF8
+
+      - name: Upload BookstorePOS-win-x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BookstorePOS-win-x64
+          path: publish/BookstorePOS-win-x64
+          retention-days: 14
+          if-no-files-found: error

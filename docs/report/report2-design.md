@@ -848,7 +848,26 @@ Configured in `BookstoreDbContext.OnModelCreating` (`src/BookstorePOS.Infrastruc
 `[TODO: Mockup màn hình Đăng nhập, Quầy POS, Quản lý Sách, Nhập kho, AI gợi ý + CHÈN HÌNH 2.5]`
 
 ## CI/CD Planning
-`[TODO: Mô tả GitHub Actions workflow, Branch Protection, luồng PR]`
+- **Repository & Branching Model:**
+  - Protected `main` branch kept green at all times; all feature and infrastructure work occurs on dedicated branches (`feat/FEAT-xx-<description>` or `feat/CICD-01-<description>`) and integrates exclusively via Pull Requests.
+  - **Maker–Checker Delivery Tracks:**
+    - `track: full` (core business logic, auth/RBAC, DB transactions, AI): `Master (Spec & Contracts)` → `QA (AcceptanceTests)` → `Dev (Implementation & Living Report)` → `GitHub Actions CI/CD` → `Reviewer` → `PO Merge`.
+    - `track: fast` (bootstrap, CI/CD packaging, small config/docs updates): `Dev` → `GitHub Actions CI/CD` → `PO Merge`.
+- **Branch Protection & Automated Quality Gate:**
+  - Pull requests targeting `main` require the GitHub Actions status check **`build-and-test`** to pass before merging, ensuring `0 Warning(s)`, `0 Error(s)`, and `100%` passing tests (`391/391` xUnit tests across `BookstorePOS.AcceptanceTests` and `BookstorePOS.UnitTests`).
+- **Two-Stage GitHub Actions Pipeline (`.github/workflows/ci.yml`, `windows-latest`, .NET 8 SDK `8.0.x`):**
+  1. **Job 1 — `build-and-test`:** Triggered on `push` to `main`, `pull_request` to `main`, and manual `workflow_dispatch`. Executes `dotnet restore BookstorePOS.sln` → `dotnet build BookstorePOS.sln --configuration Release --no-restore` → `dotnet test BookstorePOS.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"`, then uploads `.trx` reports as the `test-results` artifact (`if: always()`, `retention-days: 14`).
+  2. **Job 2 — `publish-wpf` (`needs: build-and-test`):** Runs only after all automated tests pass. Executes `dotnet publish src/BookstorePOS.Wpf/BookstorePOS.Wpf.csproj --configuration Release --runtime win-x64 --self-contained false --output publish/BookstorePOS-win-x64`, bundles `.env.example` and `README-RUN.txt` into the release folder (never real secrets or local `.db` files), and uploads the distributable Windows desktop package as the `BookstorePOS-win-x64` artifact (`actions/upload-artifact@v4`, `retention-days: 14`).
+
+```mermaid
+flowchart LR
+    A["Feature Branch\n(feat/FEAT-xx-* / feat/CICD-01-*)"] --> B["Open Pull Request -> main\n(or workflow_dispatch)"]
+    B --> C["Job 1: build-and-test\n(windows-latest, .NET 8)\nrestore -> build Release -> test (391/391)"]
+    C -- "Always" --> D["Artifact: test-results\n(*.trx)"]
+    C -- "Pass (needs: build-and-test)" --> E["Job 2: publish-wpf\ndotnet publish win-x64\n+ .env.example + README-RUN.txt"]
+    E --> F["Artifact: BookstorePOS-win-x64\n(retention: 14 days)"]
+    C -- "Required Check Green" --> G["Reviewer Sign-off & PO Merge -> main"]
+```
 
 ## Team Contributions
 `[TODO: Phân công thiết kế của 5 thành viên]`
